@@ -167,4 +167,33 @@ public class Foo {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>overloads: only the invoked overload by argument count counts</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    ThreadPoolTaskScheduler noArgs() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        configure();
+        return scheduler;
+    }
+
+    ThreadPoolTaskScheduler withArg() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        configure(scheduler);
+        return scheduler;
+    }
+
+    private void configure() {
+    }
+
+    private void configure(ThreadPoolTaskScheduler scheduler) {
+        scheduler.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>

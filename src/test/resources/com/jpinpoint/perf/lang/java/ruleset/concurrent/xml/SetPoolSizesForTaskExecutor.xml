@@ -566,4 +566,106 @@ public class Foo {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: whole sizing chain on the builder variable is discarded, the immutable builder is unchanged</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object bad() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder(); //bad
+        b.corePoolSize(10).maxPoolSize(20).queueCapacity(10);
+        return b.build();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: sizing chain on the builder variable is used</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object assigned() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        b = b.corePoolSize(10).maxPoolSize(20).queueCapacity(10);
+        return b.build();
+    }
+
+    Object returned() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        return b.corePoolSize(10).maxPoolSize(20).queueCapacity(10).build();
+    }
+
+    Object passedOn() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        return use(b.corePoolSize(10).maxPoolSize(20));
+    }
+
+    Object use(ThreadPoolTaskExecutorBuilder b) {
+        return b.build();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>overloads: only the invoked overload by argument count counts</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    ThreadPoolTaskExecutor noArgs() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        configure();
+        return executor;
+    }
+
+    ThreadPoolTaskExecutor withArg() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        configure(executor);
+        return executor;
+    }
+
+    private void configure() {
+    }
+
+    private void configure(ThreadPoolTaskExecutor executor) {
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>builder initializer is a fluent chain, assigned to a variable</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object sizedLater() {
+        var b = new ThreadPoolTaskExecutorBuilder().queueCapacity(10);
+        return b.corePoolSize(10).maxPoolSize(20).build();
+    }
+
+    Object notSized() {
+        var b = new ThreadPoolTaskExecutorBuilder().queueCapacity(10); //bad
+        return b.build();
+    }
+
+    Object assignedChain() {
+        ThreadPoolTaskExecutorBuilder b;
+        b = new ThreadPoolTaskExecutorBuilder().queueCapacity(10);
+        b = b.corePoolSize(10).maxPoolSize(20);
+        return b.build();
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>
