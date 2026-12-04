@@ -1852,6 +1852,7 @@ class RightUseOfGuardedBy {
             Solution: Call setCorePoolSize and setMaxPoolSize (corePoolSize and maxPoolSize for the builders) with values based on measurements.
             Note: the builder is immutable, the rule only checks that the sizes are called, not that the result is used.
             TaskExecutorBuilder was removed in Spring Boot 3.4. Sizes set in other classes are not seen by this rule.
+            Limitation: a helper method called with another instance of the same type also counts as configuring this instance.
             (jpinpoint-rules)
         </description>
         <priority>2</priority>
@@ -1869,8 +1870,9 @@ class RightUseOfGuardedBy {
      let $ctor := .,
          $scope := (ancestor::MethodDeclaration | ancestor::ConstructorDeclaration | ancestor::Initializer | ancestor::ClassBody)[last()],
          (: methods of the same class that are called from the scope, they may do the configuration, e.g. configure(executor).
-            Matched on name and number of arguments, so an uncalled overload does not count. :)
-         $helpers := ancestor::ClassBody[1]/MethodDeclaration[some $c in $scope//MethodCall satisfies ($c/@MethodName = @Name and count($c/ArgumentList/*) = @Arity)],
+            Matched on name and number of arguments, so an uncalled overload does not count, and only for calls without receiver or on this,
+            so a same named method of another object does not count. :)
+         $helpers := ancestor::ClassBody[1]/MethodDeclaration[some $c in $scope//MethodCall satisfies ($c/@MethodName = @Name and count($c/ArgumentList/*) = @Arity and not($c/*[1][not(self::ArgumentList or self::ThisExpression)]))],
          (: the fluent chain around the constructor call, like new Builder().queueCapacity(1).corePoolSize(2): the method calls that have
             the constructor call as receiver, not as (nested) argument. The last one of the chain is the outermost call. :)
          $chain := ancestor::MethodCall[let $m := . return not($ctor/ancestor::ArgumentList[ancestor::MethodCall[. is $m]])],
@@ -1880,7 +1882,7 @@ class RightUseOfGuardedBy {
          (: calls made on the created instance: the fluent chain around the constructor call, or calls on the variable, not when the variable only appears as argument.
             For fields, skip same named locals or parameters of other methods (shadowing). :)
          $own := ($chain | $scope//MethodCall[exists($var) and (let $m := . return exists(.//*[
-             (self::FieldAccess or (self::VariableAccess and not($scope[self::ClassBody] and ancestor::MethodDeclaration[(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
+             (self::FieldAccess or (self::VariableAccess and not($scope[self::ClassBody] and ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
              and @Name = $var and not(ancestor::ArgumentList[ancestor::MethodCall[. is $m]])]))]),
          (: calls on the instance plus all calls in called methods of the same class, in those any receiver counts :)
          $all := ($own | $helpers//MethodCall)
@@ -1933,6 +1935,7 @@ Object goodBuilder() {
             Problem: The default pool size is 1, so scheduled tasks are executed serially and a slow task delays all others.
             &#13;
             Solution: Call setPoolSize with a value based on the number and duration of the scheduled tasks.
+            Limitation: a helper method called with another instance of the same type also counts as configuring this instance.
             (jpinpoint-rules)
         </description>
         <priority>2</priority>
@@ -1945,15 +1948,16 @@ Object goodBuilder() {
     [(: scope: where the instance is created: the method, constructor or initializer, or the class for a field :)
      let $scope := (ancestor::MethodDeclaration | ancestor::ConstructorDeclaration | ancestor::Initializer | ancestor::ClassBody)[last()],
          (: methods of the same class that are called from the scope, they may do the configuration, e.g. configure(executor).
-            Matched on name and number of arguments, so an uncalled overload does not count. :)
-         $helpers := ancestor::ClassBody[1]/MethodDeclaration[some $c in $scope//MethodCall satisfies ($c/@MethodName = @Name and count($c/ArgumentList/*) = @Arity)],
+            Matched on name and number of arguments, so an uncalled overload does not count, and only for calls without receiver or on this,
+            so a same named method of another object does not count. :)
+         $helpers := ancestor::ClassBody[1]/MethodDeclaration[some $c in $scope//MethodCall satisfies ($c/@MethodName = @Name and count($c/ArgumentList/*) = @Arity and not($c/*[1][not(self::ArgumentList or self::ThisExpression)]))],
          (: name of the variable the instance is assigned to: declaration, field or assignment, if any :)
          $var := (parent::VariableDeclarator/@Name, parent::AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess]/@Name)[1],
          (: calls made on the created instance: a builder chain around the constructor call, or calls on the variable or on a chain
             starting at the variable (b.corePoolSize(1).maxPoolSize(2)), not when the variable only appears as argument.
             For fields, skip same named locals or parameters of other methods (shadowing). :)
          $own := (ancestor::MethodCall | $scope//MethodCall[exists($var) and (let $m := . return exists(.//*[
-             (self::FieldAccess or (self::VariableAccess and not($scope[self::ClassBody] and ancestor::MethodDeclaration[(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
+             (self::FieldAccess or (self::VariableAccess and not($scope[self::ClassBody] and ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
              and @Name = $var and not(ancestor::ArgumentList[ancestor::MethodCall[. is $m]])]))]),
          (: calls of the instance plus all calls in called methods of the same class, in those any receiver counts :)
          $all := ($own | $helpers//MethodCall)

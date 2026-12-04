@@ -196,4 +196,54 @@ public class Foo {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: field is not configured, a constructor parameter or local of the same name is</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>4,12</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class A {
+    private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+
+    A(ThreadPoolTaskScheduler scheduler) {
+        scheduler.setPoolSize(5);
+    }
+}
+
+class B {
+    private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+
+    B() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: a same named method with the same number of arguments on another object is not a helper</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class D {
+    interface Service {
+        void configure(Object settings);
+    }
+
+    ThreadPoolTaskScheduler create(Service service) {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        service.configure(new Object());
+        return scheduler;
+    }
+
+    private void configure(Object settings) {
+        ThreadPoolTaskScheduler unrelated = new ThreadPoolTaskScheduler();
+        unrelated.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>

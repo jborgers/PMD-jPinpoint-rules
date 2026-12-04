@@ -652,4 +652,99 @@ public class Foo {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: field is not configured, a constructor parameter or local of the same name is</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>4,13</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class A {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+
+    A(ThreadPoolTaskExecutor executor) {
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+
+class B {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+
+    B() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: field configured in the constructor via this</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class A {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+    A() {
+        this.executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: a same named method with the same number of arguments on another object is not a helper</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class D {
+    interface Service {
+        void configure(Object settings);
+    }
+
+    ThreadPoolTaskExecutor create(Service service) {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        service.configure(new Object());
+        return executor;
+    }
+
+    private void configure(Object settings) {
+        ThreadPoolTaskExecutor unrelated = new ThreadPoolTaskExecutor();
+        unrelated.setCorePoolSize(10);
+        unrelated.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: helper called without receiver or on this</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class D {
+    ThreadPoolTaskExecutor plain() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        configure(executor);
+        return executor;
+    }
+
+    ThreadPoolTaskExecutor viaThis() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        this.configure(executor);
+        return executor;
+    }
+
+    private void configure(ThreadPoolTaskExecutor e) {
+        e.setCorePoolSize(10);
+        e.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>
