@@ -609,4 +609,33 @@ class ConcatAspect {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: request scoped aspects are shared, Spring AOP caches the first aspect instance also for request scope, with or without scoped proxy</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>9,15,21</expected-linenumbers>
+        <code><![CDATA[
+import org.aspectj.lang.annotation.Aspect;
+import org.springframework.context.annotation.Scope;
+import org.springframework.context.annotation.ScopedProxyMode;
+import org.springframework.web.context.annotation.RequestScope;
+
+@Aspect
+@Scope("request")
+class PlainAspect {
+    private int someState; // bad
+}
+
+@Aspect
+@Scope(value = "request", proxyMode = ScopedProxyMode.TARGET_CLASS)
+class ProxiedAspect {
+    private int someState; // bad
+}
+
+@Aspect
+@RequestScope
+class ReqScopeAspect {
+    private int someState; // bad
+}
+     ]]></code>
+    </test-code>
 </test-data>
