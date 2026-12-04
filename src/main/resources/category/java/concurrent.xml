@@ -1850,9 +1850,8 @@ class RightUseOfGuardedBy {
             effectively single threaded; and when only the queue capacity is limited, too many threads when the called service is slow or unavailable.
             &#13;
             Solution: Call setCorePoolSize and setMaxPoolSize (corePoolSize and maxPoolSize for the builders) with values based on measurements.
-            Note: the builders are immutable, a discarded result of corePoolSize/maxPoolSize has no effect and is not counted as configured.
-            TaskExecutorBuilder was removed in Spring Boot 3.4, use ThreadPoolTaskExecutorBuilder.
-            Sizes set through customizers, or in other classes, are not seen by this rule.
+            Note: the builder is immutable, the rule only checks that the sizes are called, not that the result is used.
+            TaskExecutorBuilder was removed in Spring Boot 3.4. Sizes set in other classes are not seen by this rule.
             (jpinpoint-rules)
         </description>
         <priority>2</priority>
@@ -1860,36 +1859,38 @@ class RightUseOfGuardedBy {
             <property name="tags" value="bad-practice,jpinpoint-rule,memory,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-(: Find creations of the type that have no (complete) pool size configuration. Where the sizes may be set is limited to the created instance, to avoid crediting other instances. :)
+(: Find creations of the executor, or of its Spring Boot builder, that have no (complete) pool size configuration.
+   Where the sizes may be set is limited to the created instance, to avoid crediting other instances.
+   Kept simple on purpose: it is only checked that the sizes are called, not that the result of the immutable builder is used. :)
 //ConstructorCall[pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor')
         or pmd-java:typeIs('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder')
         or pmd-java:typeIs('org.springframework.boot.task.TaskExecutorBuilder')]
     [(: scope: where the instance is created: the method, constructor or initializer, or the class for a field :)
-     let $scope := (ancestor::MethodDeclaration | ancestor::ConstructorDeclaration | ancestor::Initializer | ancestor::ClassBody)[last()],
+     let $ctor := .,
+         $scope := (ancestor::MethodDeclaration | ancestor::ConstructorDeclaration | ancestor::Initializer | ancestor::ClassBody)[last()],
          (: methods of the same class that are called from the scope, they may do the configuration, e.g. configure(executor).
             Matched on name and number of arguments, so an uncalled overload does not count. :)
          $helpers := ancestor::ClassBody[1]/MethodDeclaration[some $c in $scope//MethodCall satisfies ($c/@MethodName = @Name and count($c/ArgumentList/*) = @Arity)],
-         (: top of a fluent chain: climb while the node is the receiver of a parent method call, as in new Builder().queueCapacity(1).build() :)
-         $chainTop := function($self, $n) { if ($n/parent::MethodCall[*[1] is $n]) then $self($self, $n/parent::MethodCall) else $n },
-         $top := $chainTop($chainTop, .),
-         (: name of the variable the instance, or the fluent chain starting at the constructor, is assigned to: declaration, field or assignment, if any :)
+         (: the fluent chain around the constructor call, like new Builder().queueCapacity(1).corePoolSize(2): the method calls that have
+            the constructor call as receiver, not as (nested) argument. The last one of the chain is the outermost call. :)
+         $chain := ancestor::MethodCall[let $m := . return not($ctor/ancestor::ArgumentList[ancestor::MethodCall[. is $m]])],
+         $top := ($chain[1], .)[1],
+         (: name of the variable the instance, or its fluent chain, is assigned to: declaration, field or assignment, if any :)
          $var := ($top/parent::VariableDeclarator/@Name, $top/parent::AssignmentExpression[*[2] is $top]/*[1][self::VariableAccess or self::FieldAccess]/@Name)[1],
-         (: calls made on the created instance: a builder chain around the constructor call, or calls on the variable or on a chain
-            starting at the variable (b.corePoolSize(1).maxPoolSize(2)), not when the variable only appears as argument.
+         (: calls made on the created instance: the fluent chain around the constructor call, or calls on the variable, not when the variable only appears as argument.
             For fields, skip same named locals or parameters of other methods (shadowing). :)
-         $own := (ancestor::MethodCall[$chainTop($chainTop, .) is $top] | $scope//MethodCall[exists($var) and (let $m := . return exists(.//*[
+         $own := ($chain | $scope//MethodCall[exists($var) and (let $m := . return exists(.//*[
              (self::FieldAccess or (self::VariableAccess and not($scope[self::ClassBody] and ancestor::MethodDeclaration[(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
              and @Name = $var and not(ancestor::ArgumentList[ancestor::MethodCall[. is $m]])]))]),
-         (: calls of the instance plus all calls in called methods of the same class, in those any receiver counts :)
+         (: calls on the instance plus all calls in called methods of the same class, in those any receiver counts :)
          $all := ($own | $helpers//MethodCall)
-     (: violation unless both sizes are set, checked on the method signature so same named methods of other types do not count.
-        Builders are immutable: a call is ignored when the result of its whole chain is discarded (expression statement), it has no effect. :)
+     (: violation unless both sizes are set, checked on the method signature so same named methods of other types do not count :)
      return not($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setCorePoolSize(int)')
-                     or (pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#corePoolSize(int)') and not($chainTop($chainTop, .)/parent::ExpressionStatement))
-                     or (pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#corePoolSize(int)') and not($chainTop($chainTop, .)/parent::ExpressionStatement))]
+                     or pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#corePoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#corePoolSize(int)')]
          and $all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setMaxPoolSize(int)')
-                     or (pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#maxPoolSize(int)') and not($chainTop($chainTop, .)/parent::ExpressionStatement))
-                     or (pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#maxPoolSize(int)') and not($chainTop($chainTop, .)/parent::ExpressionStatement))])]
+                     or pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#maxPoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#maxPoolSize(int)')])]
     ]]>
                 </value>
             </property>

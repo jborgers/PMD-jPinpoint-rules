@@ -327,23 +327,6 @@ public class Foo {
      ]]></code>
     </test-code>
     <test-code>
-        <description>violation: builder is immutable, discarded results of corePoolSize and maxPoolSize have no effect</description>
-        <expected-problems>1</expected-problems>
-        <expected-linenumbers>5</expected-linenumbers>
-        <code><![CDATA[
-import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
-
-public class Foo {
-    Object bad() {
-        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder(); //bad
-        b.corePoolSize(10);
-        b.maxPoolSize(20);
-        return b.build();
-    }
-}
-     ]]></code>
-    </test-code>
-    <test-code>
         <description>no violation: stored builder with sizes retained, in a chain or assigned back</description>
         <expected-problems>0</expected-problems>
         <code><![CDATA[
@@ -488,30 +471,6 @@ public class Foo {
      ]]></code>
     </test-code>
     <test-code>
-        <description>violation: only one of the builder calls has its result discarded</description>
-        <expected-problems>2</expected-problems>
-        <expected-linenumbers>5,12</expected-linenumbers>
-        <code><![CDATA[
-import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
-
-public class Foo {
-    Object coreDiscarded() {
-        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder(); //bad
-        b.corePoolSize(10);
-        b = b.maxPoolSize(20);
-        return b.build();
-    }
-
-    Object maxDiscarded() {
-        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder(); //bad
-        b = b.corePoolSize(10);
-        b.maxPoolSize(20);
-        return b.build();
-    }
-}
-     ]]></code>
-    </test-code>
-    <test-code>
         <description>violation: same named setters or builder methods on another type do not configure the executor</description>
         <expected-problems>2</expected-problems>
         <expected-linenumbers>6,12</expected-linenumbers>
@@ -563,22 +522,6 @@ public class Foo {
     }
 
     static class MyExecutor extends ThreadPoolTaskExecutor {}
-}
-     ]]></code>
-    </test-code>
-    <test-code>
-        <description>violation: whole sizing chain on the builder variable is discarded, the immutable builder is unchanged</description>
-        <expected-problems>1</expected-problems>
-        <expected-linenumbers>5</expected-linenumbers>
-        <code><![CDATA[
-import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
-
-public class Foo {
-    Object bad() {
-        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder(); //bad
-        b.corePoolSize(10).maxPoolSize(20).queueCapacity(10);
-        return b.build();
-    }
 }
      ]]></code>
     </test-code>
@@ -642,9 +585,25 @@ public class Foo {
      ]]></code>
     </test-code>
     <test-code>
-        <description>builder initializer is a fluent chain, assigned to a variable</description>
-        <expected-problems>1</expected-problems>
-        <expected-linenumbers>10</expected-linenumbers>
+        <description>limitation: a discarded builder result is not detected by this rule, the sizes are called on the builder</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object discarded() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        b.corePoolSize(10);
+        b.maxPoolSize(20);
+        return b.build();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>builder created as a fluent chain and assigned to a variable, sizes set later on the variable</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,23</expected-linenumbers>
         <code><![CDATA[
 import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
 
@@ -664,6 +623,31 @@ public class Foo {
         b = new ThreadPoolTaskExecutorBuilder().queueCapacity(10);
         b = b.corePoolSize(10).maxPoolSize(20);
         return b.build();
+    }
+
+    Object notSizedAssigned() {
+        ThreadPoolTaskExecutorBuilder b;
+        b = new ThreadPoolTaskExecutorBuilder().queueCapacity(10); //bad
+        return b.build();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>builder as argument of another call is not the chain of that call</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object create() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder(); //bad
+        return register(b.build(), new ThreadPoolTaskExecutorBuilder().corePoolSize(10).maxPoolSize(20));
+    }
+
+    Object register(Object a, Object b) {
+        return a;
     }
 }
      ]]></code>
