@@ -747,4 +747,121 @@ public class D {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: sibling blocks declare a local of the same name, only the other one is configured</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>6,16</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class H {
+    void branches(boolean flag) {
+        if (flag) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        } else {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+            executor.setCorePoolSize(10);
+            executor.setMaxPoolSize(20);
+        }
+    }
+
+    void loops(int n) {
+        for (int i = 0; i < n; i++) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        }
+        for (int i = 0; i < n; i++) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+            executor.setCorePoolSize(10);
+            executor.setMaxPoolSize(20);
+        }
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: local configured in its own block, also after the block with another local of the same name</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class H {
+    void create(boolean flag) {
+        if (flag) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+            executor.setCorePoolSize(10);
+            executor.setMaxPoolSize(20);
+        }
+        ThreadPoolTaskExecutor second = new ThreadPoolTaskExecutor();
+        second.setCorePoolSize(10);
+        second.setMaxPoolSize(20);
+    }
+
+    void helperInBlock(boolean flag) {
+        if (flag) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+            configure(executor);
+        }
+    }
+
+    private void configure(ThreadPoolTaskExecutor e) {
+        e.setCorePoolSize(10);
+        e.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: this.field is assigned a new instance, a same named parameter or local is configured instead</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,16</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class H {
+    private ThreadPoolTaskExecutor executor;
+
+    H(ThreadPoolTaskExecutor executor) {
+        this.executor = new ThreadPoolTaskExecutor(); //bad
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+
+    void init() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+        this.executor = new ThreadPoolTaskExecutor(); //bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: this.field is assigned a new instance and configured, also with a same named parameter</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class H {
+    private ThreadPoolTaskExecutor executor;
+
+    H() {
+        this.executor = new ThreadPoolTaskExecutor();
+        this.executor.setCorePoolSize(10);
+        this.executor.setMaxPoolSize(20);
+    }
+
+    void init(ThreadPoolTaskExecutor executor) {
+        this.executor = new ThreadPoolTaskExecutor();
+        this.executor.setCorePoolSize(10);
+        this.executor.setMaxPoolSize(20);
+    }
+
+    void initPlain() {
+        executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>

@@ -246,4 +246,67 @@ public class D {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: sibling blocks declare a local of the same name, only the other one is configured</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class H {
+    void branches(boolean flag) {
+        if (flag) {
+            ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        } else {
+            ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+            scheduler.setPoolSize(5);
+        }
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: this.field is assigned a new instance, a same named parameter or local is configured instead</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class H {
+    private ThreadPoolTaskScheduler scheduler;
+
+    H(ThreadPoolTaskScheduler scheduler) {
+        this.scheduler = new ThreadPoolTaskScheduler(); //bad
+        scheduler.setPoolSize(5);
+    }
+
+    void init() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(5);
+        this.scheduler = new ThreadPoolTaskScheduler(); //bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: this.field is assigned a new instance and configured</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class H {
+    private ThreadPoolTaskScheduler scheduler;
+
+    H() {
+        this.scheduler = new ThreadPoolTaskScheduler();
+        this.scheduler.setPoolSize(5);
+    }
+
+    void init(ThreadPoolTaskScheduler scheduler) {
+        this.scheduler = new ThreadPoolTaskScheduler();
+        this.scheduler.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>
