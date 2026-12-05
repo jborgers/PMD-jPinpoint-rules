@@ -196,6 +196,8 @@ class Exporter {
   (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
+    or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
     or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
@@ -211,13 +213,16 @@ class Exporter {
     or (pmd-java:hasAnnotation('javax.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('javax.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('javax.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
     or (pmd-java:hasAnnotation('jakarta.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
    )
+   (: Not shared if request or prototype scoped, checking only the class's own @Scope, as literal or constant. :)
+   (: Exception: an @Aspect is always shared, whatever its scope or proxyMode. Spring AOP caches the first instance of the aspect bean :)
+   (: (LazySingletonAspectInstanceFactoryDecorator), so all requests and threads use it. perthis/pertarget aspects get one instance per advised bean. :)
    (: no @RequestScope annotation :)
-   and not (pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and .//AnnotationMemberList/MemberValuePair[
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Scope')]/AnnotationMemberList/MemberValuePair[
        StringLiteral[contains(@Image,'request') or contains(@Image,'prototype')]
        or FieldAccess[@Name='SCOPE_REQUEST' or @Name='SCOPE_PROTOTYPE']/TypeExpression[pmd-java:typeIs('org.springframework.beans.factory.config.ConfigurableBeanFactory')]]
     )
     (: no request or prototype @Scope, literal or via constant :)
-  and not(pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
+  and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
   (: if @NotThreadSafe no checking :)
   and not(pmd-java:hasAnnotation('net.jcip.annotations.NotThreadSafe'))
   (: no checking if @ConfigurationProperties and no @Setter :)
@@ -329,6 +334,8 @@ class MyService {
   (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
+    or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
     or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
@@ -344,12 +351,14 @@ class MyService {
     or (pmd-java:hasAnnotation('javax.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('javax.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('javax.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
     or (pmd-java:hasAnnotation('jakarta.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
    )
-   (: not shared when request or prototype scope :)
-   and not(pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and .//AnnotationMemberList/MemberValuePair[
+   (: Not shared if request or prototype scoped, checking only the class's own @Scope, as literal or constant. :)
+   (: Exception: an @Aspect is always shared, whatever its scope or proxyMode. Spring AOP caches the first instance of the aspect bean :)
+   (: (LazySingletonAspectInstanceFactoryDecorator), so all requests and threads use it. perthis/pertarget aspects get one instance per advised bean. :)
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Scope')]/AnnotationMemberList/MemberValuePair[
        StringLiteral[contains(@Image,'request') or contains(@Image,'prototype')]
        or FieldAccess[@Name='SCOPE_REQUEST' or @Name='SCOPE_PROTOTYPE']/TypeExpression[pmd-java:typeIs('org.springframework.beans.factory.config.ConfigurableBeanFactory')]]
     )
-   and not(pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
    (: if @NotThreadSafe no checking :)
    and not(pmd-java:hasAnnotation('net.jcip.annotations.NotThreadSafe'))
 ]
@@ -413,6 +422,8 @@ public class RootController {
    (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
+    or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
     or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
@@ -428,12 +439,14 @@ public class RootController {
     or (pmd-java:hasAnnotation('javax.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('javax.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('javax.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
     or (pmd-java:hasAnnotation('jakarta.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
    )
-   (: not shared when request or prototype scope :)
-   and not(pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and .//AnnotationMemberList/MemberValuePair[
+   (: Not shared if request or prototype scoped, checking only the class's own @Scope, as literal or constant. :)
+   (: Exception: an @Aspect is always shared, whatever its scope or proxyMode. Spring AOP caches the first instance of the aspect bean :)
+   (: (LazySingletonAspectInstanceFactoryDecorator), so all requests and threads use it. perthis/pertarget aspects get one instance per advised bean. :)
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Scope')]/AnnotationMemberList/MemberValuePair[
        StringLiteral[contains(@Image,'request') or contains(@Image,'prototype')]
        or FieldAccess[@Name='SCOPE_REQUEST' or @Name='SCOPE_PROTOTYPE']/TypeExpression[pmd-java:typeIs('org.springframework.beans.factory.config.ConfigurableBeanFactory')]]
     )
-   and not(pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
    (: if @NotThreadSafe no checking :)
    and not(pmd-java:hasAnnotation('net.jcip.annotations.NotThreadSafe'))
    (: ConfigurationProperties assumed executed only once, no violation, except if Lombok Setter :)
@@ -576,6 +589,8 @@ class BadMutableTypes {
    (
        pmd-java:hasAnnotation('org.springframework.stereotype.Service')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+    (: Spring AOP aspect: singleton by default, see the prototype scope exception below :)
+    or pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
     or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
     or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
@@ -591,12 +606,14 @@ class BadMutableTypes {
     or (pmd-java:hasAnnotation('javax.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('javax.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('javax.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
     or (pmd-java:hasAnnotation('jakarta.ejb.Singleton') and ModifierList/Annotation[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagement')]/AnnotationMemberList/MemberValuePair/FieldAccess[./TypeExpression[pmd-java:typeIs('jakarta.ejb.ConcurrencyManagementType')] and @Name="BEAN"])
    )
-   (: not shared when request or prototype scope :)
-   and not(pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and .//AnnotationMemberList/MemberValuePair[
+   (: Not shared if request or prototype scoped, checking only the class's own @Scope, as literal or constant. :)
+   (: Exception: an @Aspect is always shared, whatever its scope or proxyMode. Spring AOP caches the first instance of the aspect bean :)
+   (: (LazySingletonAspectInstanceFactoryDecorator), so all requests and threads use it. perthis/pertarget aspects get one instance per advised bean. :)
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.context.annotation.Scope') and ModifierList/Annotation[pmd-java:typeIs('org.springframework.context.annotation.Scope')]/AnnotationMemberList/MemberValuePair[
        StringLiteral[contains(@Image,'request') or contains(@Image,'prototype')]
        or FieldAccess[@Name='SCOPE_REQUEST' or @Name='SCOPE_PROTOTYPE']/TypeExpression[pmd-java:typeIs('org.springframework.beans.factory.config.ConfigurableBeanFactory')]]
     )
-   and not(pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
+   and not(not(pmd-java:hasAnnotation('org.aspectj.lang.annotation.Aspect')) and pmd-java:hasAnnotation('org.springframework.web.context.annotation.RequestScope'))
    (: if @NotThreadSafe no checking :)
    and not(pmd-java:hasAnnotation('net.jcip.annotations.NotThreadSafe'))
    (: ConfigurationProperties assumed executed only once, no violation, except if Lombok Setter :)
