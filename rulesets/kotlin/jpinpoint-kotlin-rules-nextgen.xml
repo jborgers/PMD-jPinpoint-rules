@@ -24,26 +24,24 @@
             <property name="xpath">
                 <value><![CDATA[
 //FunctionBody[
-  (: collect, per qualifying concat statement, the name of the String var/property it concatenates to :)
-  let $qualifyingNames :=
+  (: resolve the declarations ONCE per function body, not per identifier: a per-identifier
+     ancestor::FunctionBody//PropertyDeclaration lookup makes the rule quadratic in function size :)
+  let $localDecls := .//PropertyDeclaration,
+      $localNames := $localDecls/VariableDeclaration/@Identifier,
+      (: local var/val declared (or inferred) as String; may shadow a class property of the same name :)
+      $localStringNames := $localDecls[pmd-kotlin:typeIs('kotlin.String')]/VariableDeclaration/@Identifier,
+      (: class/object-level String properties; also covers use inside scope functions like apply/run/let :)
+      $memberStringNames := (ancestor::ClassDeclaration|ancestor::ObjectDeclaration)[1]/ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration
+            [pmd-kotlin:typeIs('kotlin.String')]/VariableDeclaration/@Identifier,
+      (: collect, per qualifying concat statement, the name of the String var/property it concatenates to :)
+      $qualifyingNames :=
     .//Assignment[
       .//(AssignmentAndOperator/T-ADD_ASSIGNMENT | AdditiveOperator/T-ADD)
       (: exclude assignments like map[key + "A"] = ... :)
       and not((AssignableExpression|DirectlyAssignableExpression)//IndexingSuffix)
     ]
-    /(AssignableExpression|DirectlyAssignableExpression)//T-Identifier[
-      let $name := @Text return
-      (: local var/val declared (or inferred) as String in the enclosing function, if any (may shadow a class property of the same name) :)
-      let $local := ancestor::FunctionBody//PropertyDeclaration[VariableDeclaration/@Identifier = $name][1]
-      return
-        if ($local)
-        then $local[pmd-kotlin:typeIs('kotlin.String')]
-        else
-          (: no local shadow: look up a class/object-level String property; also covers use inside scope functions like apply/run/let :)
-          (ancestor::ClassDeclaration|ancestor::ObjectDeclaration)[1]/ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration
-            [VariableDeclaration/@Identifier = $name]
-            [pmd-kotlin:typeIs('kotlin.String')]
-    ]/@Text
+    /(AssignableExpression|DirectlyAssignableExpression)//T-Identifier/@Text
+      [. = $localStringNames or (not(. = $localNames) and . = $memberStringNames)]
   (: only a violation if some SINGLE name occurs 2+ times, not 2+ different vars each concatenated once :)
   return some $n in distinct-values($qualifyingNames) satisfies count($qualifyingNames[. = $n]) > 1
 ]
