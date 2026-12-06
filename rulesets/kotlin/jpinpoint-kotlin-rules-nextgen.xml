@@ -23,7 +23,7 @@
             <property name="tag" value="jpinpoint-rule" type="String" description="for-sonar"/>
             <property name="xpath">
                 <value><![CDATA[
-//FunctionBody[
+//FunctionBody ! (
   (: resolve the declarations ONCE per function body, not per identifier: a per-identifier
      ancestor::FunctionBody//PropertyDeclaration lookup makes the rule quadratic in function size :)
   let $localDecls := .//PropertyDeclaration,
@@ -41,11 +41,13 @@
       and not((AssignableExpression|DirectlyAssignableExpression)//IndexingSuffix)
     ]
     /(AssignableExpression|DirectlyAssignableExpression)//T-Identifier/@Text
-      [. = $localStringNames or (not(. = $localNames) and . = $memberStringNames)]
-  (: only a violation if some SINGLE name occurs 2+ times, not 2+ different vars each concatenated once :)
-  return some $n in distinct-values($qualifyingNames) satisfies count($qualifyingNames[. = $n]) > 1
-]
-//Statement[Assignment//(T-ADD_ASSIGNMENT|T-ADD)][position()=last()]
+      [. = $localStringNames or (not(. = $localNames) and . = $memberStringNames)],
+      (: names of String vars/properties concatenated to in 2+ statements, not 2+ different vars each concatenated once :)
+      $repeatedNames := for $n in distinct-values($qualifyingNames) return $n[count($qualifyingNames[. = $n]) > 1]
+  (: report the last concat statement to such a name, not just any last + or += statement in the function :)
+  return .//Statement[Assignment[.//(AssignmentAndOperator/T-ADD_ASSIGNMENT|AdditiveOperator/T-ADD)]
+            /(AssignableExpression|DirectlyAssignableExpression)//T-Identifier/@Text = $repeatedNames][position()=last()]
+)
                 ]]></value>
             </property>
         </properties>

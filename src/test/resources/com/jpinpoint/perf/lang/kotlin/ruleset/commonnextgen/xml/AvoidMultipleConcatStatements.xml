@@ -441,4 +441,66 @@ class AvoidMultipleConcatStatementsTwoDifferentVarsOnceEach {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>#651: Int hashCode with numeric plus should not be flagged, even if a String function uses the same identifiers</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class HashCodeSample(
+    private val group1: String,
+    private val group2: String,
+    private val group3: String
+) {
+    override fun toString(): String = java.lang.String.join(group1, group2, group3)
+
+    override fun hashCode(): Int {
+        var result = group1.hashCode()
+        result = 31 * result + group2.hashCode()
+        result = 31 * result + group3.hashCode()
+        return result
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>#651: String concatenation inside hashCode is still flagged</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+class HashCodeStringConcat(
+    private val a: String,
+    private val b: String
+) {
+    override fun hashCode(): Int {
+        var s = ""
+        s += a
+        s += b // bad
+        return s.length
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>#651: Int var initialized from a String function call is flagged, Int var initialized from another function is not</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+class Calls {
+    fun name(): String = "x"
+    fun size(): Int = 1
+
+    fun f(): String {
+        var s = name()
+        s += "a"
+        s += "b" // bad
+        var n = size()
+        n += 1
+        n += 2
+        return s + n
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
