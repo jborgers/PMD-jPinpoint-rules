@@ -2444,6 +2444,11 @@ class Foo {
         ((@MethodName!='of' and (pmd-java:typeIsExactly('java.util.Set') or pmd-java:typeIsExactly('java.util.Map'))))
         (: cannot determine type, indirect #194 :)
         or (not(pmd-java:typeIs('java.util.Set') or pmd-java:typeIs('java.util.Map')))
+        (: Guava enum map/set, statically typed as ImmutableMap/ImmutableSet, e.g. stream.collect(Maps.toImmutableEnumMap(..)) #194 :)
+        or descendant-or-self::MethodCall[pmd-java:matchesSig('com.google.common.collect.Maps#toImmutableEnumMap(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Maps#immutableEnumMap(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Sets#toImmutableEnumSet(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Sets#immutableEnumSet(_*)')]
      )]
 ]
 |
@@ -2457,6 +2462,11 @@ class Foo {
         ((@MethodName!='of' and (pmd-java:typeIsExactly('java.util.Set') or pmd-java:typeIsExactly('java.util.Map'))))
         (: cannot determine type, indirect #194 :)
         or (not(pmd-java:typeIs('java.util.Set') or pmd-java:typeIs('java.util.Map')))
+        (: Guava enum map/set, statically typed as ImmutableMap/ImmutableSet, e.g. stream.collect(Maps.toImmutableEnumMap(..)) #194 :)
+        or descendant-or-self::MethodCall[pmd-java:matchesSig('com.google.common.collect.Maps#toImmutableEnumMap(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Maps#immutableEnumMap(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Sets#toImmutableEnumSet(_*)')
+            or pmd-java:matchesSig('com.google.common.collect.Sets#immutableEnumSet(_*)')]
      )
 ]
 ]]></value>
