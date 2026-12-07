@@ -696,6 +696,7 @@ Setting values to 1 allows for serial execution only, while one typically wants 
 Make core size N smaller than max size to reduce overhead and resource usage in the common case when N threads is enough. E.g. core size = 10, max size = 30.
 Note that the pool will only grow bigger than core size when the queue limit is reached.  
 **Rule name:** SetPoolSizesForTaskExecutor (also checks Spring Boot's ThreadPoolTaskExecutorBuilder)   
+**Note:** Sizes bound from properties, e.g. a bean method annotated with `@ConfigurationProperties("app.executor")` that returns `new ThreadPoolTaskExecutor()`, are not seen by the rule: it reports the creation. Check that the properties set the sizes, then suppress the violation with a comment saying where the sizes are configured (e.g. `// NOPMD sizes set in app.executor.* properties`).  
 **Note:** Spring Boot's ThreadPoolTaskExecutorBuilder (3.2+) is immutable: use the result of corePoolSize/maxPoolSize, a discarded result has no effect. The rule only checks that the sizes are called, not that the result is used. TaskExecutorBuilder was removed in Spring Boot 3.4. With an unlimited queue the max pool size is ignored.   
 **Example:** 
 ```java
@@ -1103,6 +1104,7 @@ class Foo {
 All async methods share this executor, which is not sized for the call, so a slow or unavailable remote service can eat up all its threads (see IA03).   
 **Solution:** Specify a dedicated, properly sized and monitored executor bean, e.g. @Async("myPool"). See IA01, IA02 and IA05 for sizing it.   
 **Rule name:** AvoidAsyncWithDefaultExecutor   
+**Note:** A project-wide `AsyncConfigurer` or a tuned `spring.task.execution.pool.*` still means one shared pool for all async methods. Suppressing the violation is then a conscious choice.  
 **Example:**   
 ```java
 import org.springframework.scheduling.annotation.Async;
@@ -1121,6 +1123,7 @@ class Foo {
 **Problem:** The default pool size is 1: scheduled tasks are executed serially, so one slow task delays all others.   
 **Solution:** Call setPoolSize with a value based on the number and duration of the scheduled tasks.   
 **Rule name:** SetPoolSizeForTaskScheduler   
+**Note:** A pool size bound from properties, e.g. a bean method annotated with `@ConfigurationProperties`, is not seen by the rule. Check the properties, then suppress the violation with a comment saying where the size is configured.  
 **Example:**   
 ```java
 ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();

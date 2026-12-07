@@ -5153,7 +5153,9 @@ class Good1 {
          (: methods of the same class that are called from the scope, they may do the configuration, e.g. configure(executor).
             Matched on name and number of arguments, so an uncalled overload does not count, and only for calls without receiver or on this,
             so a same named method of another object does not count. :)
-         $helpers := ancestor::ClassBody[1]/MethodDeclaration[some $c in $scope//MethodCall satisfies ($c/@MethodName = @Name and count($c/ArgumentList/*) = @Arity and not($c/*[1][not(self::ArgumentList or self::ThisExpression)]))],
+         (: name/arity keys of the receiver-less calls in scope, computed once: matching methods against them keeps this linear in class size :)
+         $callKeys := $scope//MethodCall[not(*[1][not(self::ArgumentList or self::ThisExpression)])] ! concat(@MethodName, '/', count(ArgumentList/*)),
+         $helpers := ancestor::ClassBody[1]/MethodDeclaration[concat(@Name, '/', @Arity) = $callKeys],
          (: name of the variable the instance is assigned to: declaration, field or assignment, if any :)
          $var := (parent::VariableDeclarator/@Name, parent::AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess]/@Name)[1],
          (: assigned to this.field: a plain access of the same name in this method or constructor is a local or parameter, not the field :)
@@ -5227,7 +5229,9 @@ private ThreadPoolTaskScheduler good() {
          (: methods of the same class that are called from the scope, they may do the configuration, e.g. configure(executor).
             Matched on name and number of arguments, so an uncalled overload does not count, and only for calls without receiver or on this,
             so a same named method of another object does not count. :)
-         $helpers := ancestor::ClassBody[1]/MethodDeclaration[some $c in $scope//MethodCall satisfies ($c/@MethodName = @Name and count($c/ArgumentList/*) = @Arity and not($c/*[1][not(self::ArgumentList or self::ThisExpression)]))],
+         (: name/arity keys of the receiver-less calls in scope, computed once: matching methods against them keeps this linear in class size :)
+         $callKeys := $scope//MethodCall[not(*[1][not(self::ArgumentList or self::ThisExpression)])] ! concat(@MethodName, '/', count(ArgumentList/*)),
+         $helpers := ancestor::ClassBody[1]/MethodDeclaration[concat(@Name, '/', @Arity) = $callKeys],
          (: name of the variable the instance, or its fluent chain, is assigned to: declaration, field or assignment, if any :)
          $var := ($top/parent::VariableDeclarator/@Name, $top/parent::AssignmentExpression[*[2] is $top]/*[1][self::VariableAccess or self::FieldAccess]/@Name)[1],
          (: assigned to this.field: a plain access of the same name in this method or constructor is a local or parameter, not the field :)
