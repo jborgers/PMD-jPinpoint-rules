@@ -613,5 +613,279 @@ public class Foo {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: ControllerAdvice, RestControllerAdvice and Spring Boot actuator Endpoint, WebEndpoint, JmxEndpoint are singleton beans</description>
+        <expected-problems>5</expected-problems>
+        <expected-linenumbers>11,19,27,35,43</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
+import org.springframework.boot.actuate.endpoint.web.annotation.WebEndpoint;
+import org.springframework.boot.actuate.endpoint.jmx.annotation.JmxEndpoint;
+
+@ControllerAdvice
+class ControllerAdviceClass {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+@RestControllerAdvice
+class RestControllerAdviceClass {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+@Endpoint
+class EndpointClass {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+@WebEndpoint
+class WebEndpointClass {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+@JmxEndpoint
+class JmxEndpointClass {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: inject Singleton is a singleton bean (javax)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import javax.inject.Singleton;
+
+@Singleton
+class Foo {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: inject Singleton is a singleton bean (jakarta)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import jakarta.inject.Singleton;
+
+@Singleton
+class Foo {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: request scoped advice is not shared</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.context.annotation.RequestScope;
+
+@ControllerAdvice
+@RequestScope
+class RequestAdvice {
+    private int someState;
+    void record() {
+        someState = 1;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: unguarded assignment to non-final field in an @Aspect, which is a singleton by default</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>9,18</expected-linenumbers>
+        <code><![CDATA[
+import org.aspectj.lang.annotation.Aspect;
+import org.aspectj.lang.annotation.Before;
+
+@Aspect
+public class MyAspect {
+    private int someState;
+    @Before("execution(* com.xyz.Service.*(..))")
+    public void record() {
+        someState = 1; // bad
+    }
+}
+
+@Aspect("perthis(execution(* com.xyz.Service.*(..)))")
+public class PerThisAspect {
+    private int someState;
+    @Before("execution(* com.xyz.Service.*(..))")
+    public void record() {
+        someState = 1; // bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: perthis/pertarget aspects must be prototype scoped, but are shared when the advised target is a singleton</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,19</expected-linenumbers>
+        <code><![CDATA[
+import org.aspectj.lang.annotation.Aspect;
+import org.springframework.context.annotation.Scope;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+
+@Aspect("perthis(execution(* com.xyz.Service.*(..)))")
+@Scope("prototype")
+class PerThisAspect {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+@Aspect("pertarget(execution(* com.xyz.Service.*(..)))")
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+class PerTargetAspect {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: prototype scoped aspect without perthis/pertarget is a lazy singleton per advised bean, so shared</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import org.aspectj.lang.annotation.Aspect;
+import org.springframework.context.annotation.Scope;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+
+@Aspect
+@Scope("prototype")
+class OrdinaryAspect {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: the word request or prototype in a pointcut or request mapping does not make the class request or prototype scoped</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>11,21</expected-linenumbers>
+        <code><![CDATA[
+import org.aspectj.lang.annotation.Aspect;
+import org.springframework.context.annotation.Scope;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+@Aspect("perthis(execution(* com.xyz.request.Service.*(..)))")
+@Scope("prototype")
+class PerThisClass {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+@Controller
+@Scope("singleton")
+@RequestMapping("/request/prototype")
+class CtrlClass {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: prototype scoped aspects, the per clause is not a plain literal</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,19</expected-linenumbers>
+        <code><![CDATA[
+import org.aspectj.lang.annotation.Aspect;
+import org.springframework.context.annotation.Scope;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+
+@Aspect(Expressions.PER_TARGET)
+@Scope("prototype")
+class ConstAspect {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+@Aspect("per" + "target(execution(* com.xyz.Service.*(..)))")
+@Scope("prototype")
+class ConcatAspect {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: request scoped aspects are shared, Spring AOP caches the first aspect instance also for request scope, with or without scoped proxy</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>11,20,29</expected-linenumbers>
+        <code><![CDATA[
+import org.aspectj.lang.annotation.Aspect;
+import org.springframework.context.annotation.Scope;
+import org.springframework.context.annotation.ScopedProxyMode;
+import org.springframework.web.context.annotation.RequestScope;
+
+@Aspect
+@Scope("request")
+class PlainAspect {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+@Aspect
+@Scope(value = "request", proxyMode = ScopedProxyMode.TARGET_CLASS)
+class ProxiedAspect {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+
+@Aspect
+@RequestScope
+class ReqScopeAspect {
+    private int someState;
+    void record() {
+        someState = 1; // bad
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>
 

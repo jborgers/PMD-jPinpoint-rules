@@ -2521,7 +2521,7 @@ public class StringBuilder{}
 
 #### TUTC07
 
-**Observation: A singleton, or more general: an object shared among threads, is used with non-final and/or mutable fields and the fields are not guarded**   (e.g. accessor methods are not synchronized), while typically fields are not intended to change after initialization. This includes Spring @Component, @Controller, @RestController, @Service and @Repository annotated classes for application and session scope and **JavaEE bean-managed** @Singleton annotated classes.  
+**Observation: A singleton, or more general: an object shared among threads, is used with non-final and/or mutable fields and the fields are not guarded**   (e.g. accessor methods are not synchronized), while typically fields are not intended to change after initialization. This includes Spring @Component, @Controller, @RestController, @ControllerAdvice, @RestControllerAdvice, @Service and @Repository annotated classes for application and session scope, Spring Boot actuator @Endpoint, @WebEndpoint and @JmxEndpoint classes, JSR-330 @Singleton classes (javax.inject and jakarta.inject), AspectJ/Spring AOP @Aspect classes (singleton by default; also when request or prototype scoped, with or without scoped proxy, because Spring AOP caches the first aspect instance; and for perthis/pertarget when the advised bean is a singleton) and **JavaEE bean-managed** @Singleton annotated classes.  
 **Problem:** Multiple threads typically access fields of a singleton or may access fields in session scoped objects. If a field or its reference is mutable, access is thread-unsafe and may cause corruption or visibility problems. To make this thread-safe, that is, guard the field e.g. with synchronized methods, may cause contention.  
 **Solution**: Make the fields final and unmodifiable. If they really need to be mutable, make access thread-safe. Thread-safety can be achieved e.g. by proper synchronization and use the [@GuardedBy](#TUTC04) annotation or use of [volatile](https://www.ibm.com/developerworks/library/j-jtp06197/).
 
@@ -3332,6 +3332,7 @@ for (String val : values) {
 **Problem:** Each statement with one or more +-operators creates a hidden temporary StringBuilder, a char\[\] and a new String object, which all have to be garbage collected.  
 **Solution:** If you have multiple statements which concatenate to the same String with the +-operator in a method, it is more efficient to explicitly use a StringBuilder, append to it and use one toString at the exit of the method. This is especially true for concatenation within a loop.  
 **Rule name:** AvoidConcatInLoop, AvoidMultipleConcatStatements
+**Note:** Kotlin (`AvoidMultipleConcatStatements`): Strings are grouped by variable name within a function, not by declaration scope. Two unrelated variables with the same name in sibling blocks, or a numeric variable that shadows a String of the same name, may give a false positive. A String property of another receiver (`other.prop += ...`) is not detected, only `prop` and `this.prop`.  
 
 #### ISU03
 
