@@ -124,4 +124,118 @@ class Klass {
 }
      ]]></code>
     </test-code>
+
+    <test-code>
+        <description>no violation: JAXBContext created once per key in Map.computeIfAbsent, #722</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
+
+class Foo {
+    private final Map<Class<?>, JAXBContext> cache = new ConcurrentHashMap<>();
+
+    JAXBContext good(Class<?> clazz) {
+        return cache.computeIfAbsent(clazz, c -> {
+            try {
+                return JAXBContext.newInstance(c);
+            } catch (JAXBException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+}
+     ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: JAXBContext created once per thread in ThreadLocal.withInitial, #722</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import javax.xml.bind.JAXBContext;
+import javax.xml.bind.JAXBException;
+
+class Foo {
+    ThreadLocal<JAXBContext> good() {
+        return ThreadLocal.withInitial(() -> {
+            try {
+                return JAXBContext.newInstance(Foo.class);
+            } catch (JAXBException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+}
+     ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: JAXBContext created once per thread in ThreadLocal initialValue override, not reported twice, #722</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
+
+class Foo {
+    ThreadLocal<JAXBContext> good() {
+        return new ThreadLocal<JAXBContext>() {
+            @Override
+            protected JAXBContext initialValue() {
+                try {
+                    return JAXBContext.newInstance(Foo.class);
+                } catch (JAXBException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+    }
+}
+     ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: JAXBContext created in other methods, also inside lambda of other calls and anonymous classes, reported once, #722</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>14,20,30</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Map;
+import java.util.function.Supplier;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
+
+class Foo {
+    private Map<Class<?>, JAXBContext> cache;
+
+    JAXBContext bad(Class<?> clazz) {
+        return cache.computeIfAbsent(clazz, c -> good(c));
+    }
+
+    JAXBContext bad2() throws JAXBException {
+        return JAXBContext.newInstance(Foo.class); // bad
+    }
+
+    Supplier<JAXBContext> bad3() {
+        return () -> {
+            try {
+                return JAXBContext.newInstance(Foo.class); // bad
+            } catch (JAXBException e) {
+                throw new IllegalStateException(e);
+            }
+        };
+    }
+
+    Object bad4() {
+        return new Object() {
+            JAXBContext initialValue() throws JAXBException {
+                return JAXBContext.newInstance(Foo.class); // bad: not a ThreadLocal
+            }
+        };
+    }
+
+    JAXBContext good(Class<?> c) { return null; }
+}
+     ]]></code>
+    </test-code>
 </test-data>

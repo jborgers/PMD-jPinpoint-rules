@@ -6637,8 +6637,16 @@ class ValidatingClientHttpRequestInterceptorGoodEx implements ClientHttpRequestI
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-//MethodDeclaration[not(pmd-java:hasAnnotation('javax.annotation.PostConstruct') or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct'))]
 //MethodCall[pmd-java:matchesSig('javax.xml.bind.JAXBContext#newInstance(_*)') or pmd-java:matchesSig('jakarta.xml.bind.JAXBContext#newInstance(_*)')]
+  (: the nearest enclosing method decides, so a call in a nested (anonymous class) method is reported only once :)
+  [ancestor::MethodDeclaration[1][
+      not(pmd-java:hasAnnotation('javax.annotation.PostConstruct') or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct'))
+      (: ThreadLocal.initialValue() override: created once per thread :)
+      and not(@Name='initialValue' and ancestor::*[self::AnonymousClassDeclaration or self::ClassDeclaration][1][pmd-java:typeIs('java.lang.ThreadLocal')])
+  ]]
+  (: Map.computeIfAbsent and ThreadLocal.withInitial: created once per key or once per thread :)
+  [not(ancestor::LambdaExpression/parent::ArgumentList/parent::MethodCall[
+      pmd-java:matchesSig('java.util.Map#computeIfAbsent(_,_)') or pmd-java:matchesSig('java.lang.ThreadLocal#withInitial(_)')])]
                 ]]></value>
             </property>
         </properties>
