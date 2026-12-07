@@ -422,7 +422,9 @@ class Foo {
       (: names of String vars/properties concatenated to in 2+ statements, not 2+ different vars each concatenated once :)
       $repeatedNames := for $n in distinct-values($qualifyingNames) return $n[count($qualifyingNames[. = $n]) > 1]
   (: report the last concat statement to such a name, not just any last + or += statement in the function :)
-  return .//Statement[Assignment[.//(AssignmentAndOperator/T-ADD_ASSIGNMENT|AdditiveOperator/T-ADD)]
+  return .//Statement[Assignment[.//(AssignmentAndOperator/T-ADD_ASSIGNMENT|AdditiveOperator/T-ADD)
+            (: same exclusion as above: map[key + "A"] = ... only uses the String, it does not concatenate to it :)
+            and not((AssignableExpression|DirectlyAssignableExpression)//IndexingSuffix)]
             /(AssignableExpression|DirectlyAssignableExpression)//T-Identifier/@Text = $repeatedNames][position()=last()]
 )
                 ]]></value>

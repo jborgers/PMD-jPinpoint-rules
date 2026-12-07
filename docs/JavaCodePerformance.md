@@ -3332,6 +3332,7 @@ for (String val : values) {
 **Problem:** Each statement with one or more +-operators creates a hidden temporary StringBuilder, a char\[\] and a new String object, which all have to be garbage collected.  
 **Solution:** If you have multiple statements which concatenate to the same String with the +-operator in a method, it is more efficient to explicitly use a StringBuilder, append to it and use one toString at the exit of the method. This is especially true for concatenation within a loop.  
 **Rule name:** AvoidConcatInLoop, AvoidMultipleConcatStatements
+**Note:** Kotlin (`AvoidMultipleConcatStatements`): Strings are grouped by variable name within a function, not by declaration scope. Two unrelated variables with the same name in sibling blocks, or a numeric variable that shadows a String of the same name, may give a false positive. A String property of another receiver (`other.prop += ...`) is not detected, only `prop` and `this.prop`.  
 
 #### ISU03
 

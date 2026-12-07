@@ -219,7 +219,7 @@ public class RulesetMerger {
 
         if (nextgenRulesFiles.length > 0) {
             Arrays.sort(nextgenRulesFiles);
-            mergeNextgenOverlay(ourProjectRulesDir, ourRulesFiles, nextgenRulesFiles, outputDir, resultFile.getName(), resultRulesName);
+            mergeNextgenOverlay(ourProjectRulesDir, ourRulesFiles, nextgenRulesFiles, optionalExtRulesFile, outputDir, resultFile.getName(), resultRulesName);
         }
     }
 
@@ -236,7 +236,7 @@ public class RulesetMerger {
      * quirks), all of the base ruleset's rules are inlined here directly (minus the ones redefined by the
      * nextgen source file(s)), instead of being referenced.
      */
-    private static void mergeNextgenOverlay(File ourProjectRulesDir, String[] ourRulesFiles, String[] nextgenRulesFiles,
+    private static void mergeNextgenOverlay(File ourProjectRulesDir, String[] ourRulesFiles, String[] nextgenRulesFiles, File optionalExtRulesFile,
                                              File outputDir, String baseResultFileName, String resultRulesName) {
         String nextgenResultRulesName = resultRulesName + NEXTGEN_OUTPUT_SUFFIX;
         File nextgenResultFile = new File(outputDir, nextgenResultRulesName + ".xml");
@@ -260,6 +260,10 @@ public class RulesetMerger {
             headerLines.add("");
 
             List<String> baseRulesLines = new ArrayList<>();
+            // same as the regular ruleset: the external (company) rules first, then ours
+            if (optionalExtRulesFile != null) {
+                mergeFileIntoLinesExcluding(optionalExtRulesFile, baseRulesLines, overriddenRuleNames);
+            }
             for (String eachFileName : ourRulesFiles) {
                 mergeFileIntoLinesExcluding(new File(ourProjectRulesDir, eachFileName), baseRulesLines, overriddenRuleNames);
             }

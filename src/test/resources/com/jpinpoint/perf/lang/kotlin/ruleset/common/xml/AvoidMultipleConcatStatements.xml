@@ -570,4 +570,18 @@ class Calls {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>report the last concat to the repeated String, not an assignment that only uses it as an index (Copilot review of #687)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+fun f(map: MutableMap<String, Int>) {
+    var s = ""
+    s += "a"
+    s += "b" // bad
+    map[s + "key"] = 1
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

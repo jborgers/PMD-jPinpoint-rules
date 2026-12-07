@@ -17,6 +17,7 @@
         <description>Multiple statements concatenate to the same String. Problem: Each statement with one or more +-operators creates a hidden temporary StringBuilder, a char[] and a new String object, which all have to be garbage collected.&#13;
             Solution: Use StringBuilder.append.
             Nextgen: uses Kotlin type-resolution XPath functions, requires PMD >= 7.28.0.
+            Limitations: variables are grouped by name within a function, not by declaration scope; a String property of another receiver (other.prop) is not detected.
             (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
@@ -30,8 +31,9 @@
       $localNames := $localDecls/VariableDeclaration/@Identifier,
       (: local var/val declared (or inferred) as String; may shadow a class property of the same name :)
       $localStringNames := $localDecls[pmd-kotlin:typeIs('kotlin.String')]/VariableDeclaration/@Identifier,
-      (: class/object-level String properties; also covers use inside scope functions like apply/run/let :)
-      $memberStringNames := (ancestor::ClassDeclaration|ancestor::ObjectDeclaration)[1]/ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration
+      (: class/object-level String properties of the NEAREST enclosing class/object (ancestors are in document order, so [last()]);
+         also covers use inside scope functions like apply/run/let :)
+      $memberStringNames := (ancestor::ClassDeclaration|ancestor::ObjectDeclaration)[last()]/ClassBody/ClassMemberDeclarations/ClassMemberDeclaration/Declaration/PropertyDeclaration
             [pmd-kotlin:typeIs('kotlin.String')]/VariableDeclaration/@Identifier,
       (: collect, per qualifying concat statement, the name of the String var/property it concatenates to :)
       $qualifyingNames :=
@@ -39,13 +41,18 @@
       .//(AssignmentAndOperator/T-ADD_ASSIGNMENT | AdditiveOperator/T-ADD)
       (: exclude assignments like map[key + "A"] = ... :)
       and not((AssignableExpression|DirectlyAssignableExpression)//IndexingSuffix)
+      (: not other.prop += ...: the type of prop of another receiver is not resolved here, a limitation. this.prop is fine. :)
+      and not((AssignableExpression|DirectlyAssignableExpression)[.//NavigationSuffix and not(.//ThisExpression)])
     ]
     /(AssignableExpression|DirectlyAssignableExpression)//T-Identifier/@Text
       [. = $localStringNames or (not(. = $localNames) and . = $memberStringNames)],
       (: names of String vars/properties concatenated to in 2+ statements, not 2+ different vars each concatenated once :)
       $repeatedNames := for $n in distinct-values($qualifyingNames) return $n[count($qualifyingNames[. = $n]) > 1]
   (: report the last concat statement to such a name, not just any last + or += statement in the function :)
-  return .//Statement[Assignment[.//(AssignmentAndOperator/T-ADD_ASSIGNMENT|AdditiveOperator/T-ADD)]
+  return .//Statement[Assignment[.//(AssignmentAndOperator/T-ADD_ASSIGNMENT|AdditiveOperator/T-ADD)
+            (: same exclusion as above: map[key + "A"] = ... only uses the String, it does not concatenate to it :)
+            and not((AssignableExpression|DirectlyAssignableExpression)//IndexingSuffix)
+            and not((AssignableExpression|DirectlyAssignableExpression)[.//NavigationSuffix and not(.//ThisExpression)])]
             /(AssignableExpression|DirectlyAssignableExpression)//T-Identifier/@Text = $repeatedNames][position()=last()]
 )
                 ]]></value>

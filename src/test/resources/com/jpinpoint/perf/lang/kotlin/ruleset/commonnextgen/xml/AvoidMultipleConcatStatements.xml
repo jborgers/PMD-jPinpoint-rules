@@ -503,4 +503,166 @@ class Calls {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>report the last concat to the repeated String, not an assignment that only uses it as an index (Copilot review of #687)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+fun f(map: MutableMap<String, Int>) {
+    var s = ""
+    s += "a"
+    s += "b" // bad
+    map[s + "key"] = 1
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>nested class: the String property of the nearest enclosing class counts, not of the outer class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+class Outer {
+    var n: Int = 0
+    class Inner {
+        var msg: String = ""
+        fun f() {
+            msg += "a"
+            msg += "b" // bad
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>nested class: an Int property of the inner class is not a String of the outer class with the same name</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Outer {
+    var msg: String = ""
+    class Inner {
+        var msg: Int = 0
+        fun f() {
+            msg += 1
+            msg += 2
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a property of another receiver is not the String property of this class, other.msg is an Int (Copilot review of #687)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        other.msg += 1
+        other.msg += 2
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>this.msg is the String property of this class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    var msg: String = ""
+    fun f() {
+        this.msg += "a"
+        this.msg += "b" // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>known limitation: a String property of another receiver is not detected</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: String = "" }
+
+class Foo(private val other: Other) {
+    fun f() {
+        other.msg += "a"
+        other.msg += "b"
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>report the last concat to this.msg, not an update of the same named property of another receiver</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        msg += "a"
+        msg += "b" // bad
+        other.msg += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>one concat to this.msg and one update of msg of another receiver are not two concats to the same String</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        msg += "a"
+        other.msg += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>known limitation: same name in sibling blocks is grouped by name, not by declaration scope</description>
+        <expected-problems>2</expected-problems>
+        <code><![CDATA[
+fun f(c: Boolean) {
+    if (c) {
+        var t = ""
+        t += "a"
+    } else {
+        var t = ""
+        t += "b"
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>known limitation: a numeric variable in a sibling block counts for a String of the same name</description>
+        <expected-problems>2</expected-problems>
+        <code><![CDATA[
+fun f() {
+    run {
+        var s = ""
+        s += "a"
+    }
+    run {
+        var s = 0
+        s += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
