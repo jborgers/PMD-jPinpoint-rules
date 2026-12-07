@@ -1,0 +1,779 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>AvoidMultipleConcatStatements</description>
+        <expected-problems>12</expected-problems>
+        <expected-linenumbers>8,22,36,52,70,85,103,116,129,143,157,171</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Arrays
+
+class AvoidMultipleConcatStatementsKt {
+    fun testMultipleConcatDefect() {
+        var logStatement = ""
+        val values = Arrays.asList(*arrayOf("tic", "tac", "toe"))
+        logStatement += values[0]
+        logStatement += values[1] // bad 8
+    }
+
+    fun testMultipleConcatCorrect() {
+        var log = 0
+        val values = listOf(1, 2, 3)
+        log += values[0]
+        log += values[1]
+    }
+
+    fun testMultipleConcatDefect2() {
+        var logStatement = ""
+        val values = listOf("tic", "tac", "toe")
+        logStatement = logStatement + values[0]
+        logStatement = logStatement + values[1] // bad 22
+    }
+
+    fun testMultipleConcatCorrect2() {
+        var log = 0
+        val values = arrayOf(1, 2, 3)
+        log = log + values[0]
+        log = log + values[1]
+    }
+
+    fun testMultipleConcatDefect3() {
+        var logStatement = "info: "
+        val values = listOf("tic", "tac", "toe")
+        logStatement += 2
+        logStatement += values[1] // bad 36
+    }
+
+    fun testMultipleConcatCorrect3() {
+        var log = 0
+        val values = listOf(1, 2, 3)
+        log += 2
+        log += values[1]
+    }
+
+    fun testMultipleConcatDefect4() {
+        var log = ""
+        var i = 0
+        val values = listOf(1, 2, 3)
+        while (i++ < 3) {
+            log = log + values[0]
+            log = log + values[1] // bad 51
+        }
+    }
+
+    fun testMultipleConcatCorrect4() {
+        var log = 0
+        var i = 0
+        while (i++ < 3) {
+            val values = listOf(1, 2, 3)
+            log = log + values[0]
+            log = log + values[1]
+        }
+    }
+
+    fun testMultipleConcatDefect5() {
+        var logStatement = ""
+        val values = listOf("tic", "tac", "toe")
+        logStatement = logStatement + values[0]
+        logStatement += values[1] // bad 69
+    }
+
+    fun testMultipleConcatCorrect5() {
+        var logStatement = ""
+        val values = listOf("tic", "tac", "toe")
+        logStatement = logStatement + values[0] + values[1]
+    }
+
+    fun testMultipleConcatDefect6() {
+        var log = someString();
+        var i = 0
+        while (i++ < 3) {
+            val values = listOf(1, 2, 3)
+            log = log + values[0]
+            log = log + values[1] //bad 84
+        }
+    }
+
+    fun testMultipleConcatCorrect6() {
+        var log = someInt("");
+        var i = 0
+        while (i++ < 3) {
+            val values = listOf(1, 2, 3)
+            log = log + values[0]
+            log = log + values[1]
+        }
+    }
+
+    fun testMultipleConcatDefect7() {
+        var logStatement: String = someUnknown();
+        val values = listOf("tic", "tac", "toe")
+        logStatement += values[0]
+        logStatement += values[1] // bad 102
+    }
+
+    fun testMultipleConcatCorrect7() {
+        var logStatement: String = someUnknown();
+        val values = listOf("tic", "tac", "toe")
+        logStatement += values[0] + values[1]
+    }
+
+    fun testMultipleConcatDefect8() {
+        var logStatement = "{"
+        val values = listOf("tic", "tac", "toe")
+        logStatement += "$values[0], "
+        logStatement += "$values[1]}" // bad 115
+    }
+
+    fun testMultipleConcatCorrect8() {
+        var logStatement = "{"
+        val values = listOf("tic", "tac", "toe")
+        logStatement += "$values[0], $values[1]}"
+    }
+
+    fun testMultipleConcatDefect9(first: String) {
+        var logStatement = first;
+        val values = listOf("tic", "tac", "toe")
+        logStatement += values[0]
+        logStatement += values[1] // bad 128
+    }
+
+    fun testMultipleConcatCorrect9(first: Int) {
+        var logStatement = first;
+        val values = listOf(1, 2, 3)
+        logStatement += values[0]
+        logStatement += values[1]
+    }
+
+    fun testMultipleConcatDefect10() {
+        var logStatement = someString();
+        val values = listOf("tic", "tac", "toe")
+        logStatement += values[0]
+        logStatement += values[1] // bad 142
+    }
+
+    fun testMultipleConcatCorrect10() {
+        var logStatement = someInt("");
+        val values = listOf("tic", "tac", "toe")
+        logStatement += values[0]
+        logStatement += values[1]
+    }
+
+    fun testMultipleConcatDefect11() {
+        var logStatement = someString(someString());
+        val values = listOf("tic", "tac", "toe")
+        logStatement += values[0]
+        logStatement += values[1] // bad 156
+    }
+
+    fun testMultipleConcatCorrect11() {
+        var logStatement = someInt(someString());
+        val values = listOf("tic", "tac", "toe")
+        logStatement += values[0]
+        logStatement += values[1]
+    }
+
+    fun testMultipleConcatDefect12() {
+        var logStatement = someString("");
+        val values = listOf("tic", "tac", "toe")
+        logStatement += values[0]
+        logStatement += values[1] // bad 170
+    }
+
+    fun testMultipleConcatCorrect12() {
+        var logStatement = someString("");
+        val values = listOf("tic", "tac", "toe")
+        logStatement += values[0] + values[1]
+    }
+
+    private fun someString(): String {
+        return "";
+    }
+
+    private fun someString(str: String): String {
+        return str;
+    }
+
+    private fun someInt(str: String): Int {
+        return 0;
+    }
+}
+
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Fix Request: false positive on Kotlin AvoidMultipleConcatStatements for mutableMap #674</description>
+        <expected-problems>0</expected-problems>
+
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsFalsePos {
+    private fun falsePos(): Map<String, String> {
+            val key = "key:"
+            return mutableMapOf<String, String>().apply {
+                this[key + "A"] = "valA"
+                this[key + "B"] = "valB" // <-- false positive
+            }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Plus usages on non-String types should not be flagged</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsNonStringPlus {
+    fun numericPlus() {
+        var sum = 0
+        val a = 1
+        val b = 2
+        sum += a
+        sum += b
+        sum = sum + 3
+        sum = sum + 4
+    }
+    fun listPlus() {
+        var list = listOf(1, 2)
+        list = list + listOf(3)
+        list = list + listOf(4)
+    }
+    fun arrayPlus() {
+        var arr = arrayOf(1)
+        arr = arr + arrayOf(2)
+        arr = arr + arrayOf(3)
+    }
+    fun setPlus() {
+        var set = setOf(1)
+        set = set + 2
+        set = set + 3
+    }
+    fun mapPlus() {
+        var m = mapOf("a" to 1)
+        m = m + mapOf("b" to 2)
+        m = m + mapOf("c" to 3)
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Char arithmetic plus should not be flagged</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsCharPlus {
+    fun charPlus() {
+        var c = 'a'
+        c = (c + 1)
+        c = (c + 1)
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Primitive arrays plus should not be flagged</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsPrimitiveArrayPlus {
+    fun intArrayPlus() {
+        var arr = intArrayOf(1)
+        arr = arr + 2
+        arr = arr + intArrayOf(3)
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Sequence plus should not be flagged</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsSequencePlus {
+    fun seqPlus() {
+        var s = sequenceOf(1)
+        s = s + 2
+        s = s + 3
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>plusAssign on mutable collections should not be flagged</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsPlusAssign {
+    fun mutablePlusAssign() {
+        val ml = mutableListOf(1)
+        ml += 2
+        ml += 3
+        val ms = mutableSetOf(1)
+        ms += 2
+        ms += 3
+        val mm = mutableMapOf("a" to 1)
+        mm += ("b" to 2)
+        mm += ("c" to 3)
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Map plus with Pair entry should not be flagged</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsMapPairPlus {
+    fun mapPairPlus() {
+        var m = mapOf("a" to 1)
+        m = m + ("b" to 2)
+        m = m + ("c" to 3)
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>String property LHS with repeated += should be flagged once</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsStringPropertyPlus {
+    var prop: String = ""
+    fun bad() {
+        prop += "A"
+        prop += "B" // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Nullable String with elvis in += twice should be flagged once</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsNullableStringPlus {
+    fun bad(s1: String?, s2: String?) {
+        var log = ""
+        log += (s1 ?: "")
+        log += (s2 ?: "") // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Char concatenation via += twice should be flagged once</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsCharToStringPlus {
+    fun bad() {
+        var s = ""
+        s += 'a'
+        s += 'b' // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Scope function apply modifies String property with two += should be flagged once</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsApplyPlus {
+    var msg: String = ""
+    fun bad() {
+        this.apply {
+            msg += "A"
+            msg += "B" // bad
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Local variable shadowing a same-named non-String class property should not be flagged</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsShadowedProperty {
+    var prop: String = ""
+    fun ok() {
+        var prop = 0
+        prop += 1
+        prop += 2
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>String property on an object declaration with repeated += should be flagged once</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+object AvoidMultipleConcatStatementsObjectProperty {
+    var msg: String = ""
+    fun bad() {
+        msg += "A"
+        msg += "B" // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Two different String vars, each with a single += should not be flagged (not the same var twice)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class AvoidMultipleConcatStatementsTwoDifferentVarsOnceEach {
+    fun ok() {
+        var a: String = ""
+        var b: String = ""
+        a += "x"
+        b += "y"
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>#651: Int hashCode with numeric plus should not be flagged, even if a String function uses the same identifiers</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class HashCodeSample(
+    private val group1: String,
+    private val group2: String,
+    private val group3: String
+) {
+    override fun toString(): String = java.lang.String.join(group1, group2, group3)
+
+    override fun hashCode(): Int {
+        var result = group1.hashCode()
+        result = 31 * result + group2.hashCode()
+        result = 31 * result + group3.hashCode()
+        return result
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>#651: String concatenation inside hashCode is still flagged</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+class HashCodeStringConcat(
+    private val a: String,
+    private val b: String
+) {
+    override fun hashCode(): Int {
+        var s = ""
+        s += a
+        s += b // bad
+        return s.length
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>#651: Int var initialized from a String function call is flagged, Int var initialized from another function is not</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+class Calls {
+    fun name(): String = "x"
+    fun size(): Int = 1
+
+    fun f(): String {
+        var s = name()
+        s += "a"
+        s += "b" // bad
+        var n = size()
+        n += 1
+        n += 2
+        return s + n
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>report the last concat to the repeated String, not an assignment that only uses it as an index (Copilot review of #687)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+fun f(map: MutableMap<String, Int>) {
+    var s = ""
+    s += "a"
+    s += "b" // bad
+    map[s + "key"] = 1
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>nested class: the String property of the nearest enclosing class counts, not of the outer class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+class Outer {
+    var n: Int = 0
+    class Inner {
+        var msg: String = ""
+        fun f() {
+            msg += "a"
+            msg += "b" // bad
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>nested class: an Int property of the inner class is not a String of the outer class with the same name</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Outer {
+    var msg: String = ""
+    class Inner {
+        var msg: Int = 0
+        fun f() {
+            msg += 1
+            msg += 2
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a property of another receiver is not the String property of this class, other.msg is an Int (Copilot review of #687)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        other.msg += 1
+        other.msg += 2
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>this.msg is the String property of this class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    var msg: String = ""
+    fun f() {
+        this.msg += "a"
+        this.msg += "b" // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>known limitation: a String property of another receiver is not detected</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: String = "" }
+
+class Foo(private val other: Other) {
+    fun f() {
+        other.msg += "a"
+        other.msg += "b"
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>report the last concat to this.msg, not an update of the same named property of another receiver</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        msg += "a"
+        msg += "b" // bad
+        other.msg += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>one concat to this.msg and one update of msg of another receiver are not two concats to the same String</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        msg += "a"
+        other.msg += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>known limitation: same name in sibling blocks is grouped by name, not by declaration scope</description>
+        <expected-problems>2</expected-problems>
+        <code><![CDATA[
+fun f(c: Boolean) {
+    if (c) {
+        var t = ""
+        t += "a"
+    } else {
+        var t = ""
+        t += "b"
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>known limitation: a numeric variable in a sibling block counts for a String of the same name</description>
+        <expected-problems>2</expected-problems>
+        <code><![CDATA[
+fun f() {
+    run {
+        var s = ""
+        s += "a"
+    }
+    run {
+        var s = 0
+        s += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>companion object: an Int property of the companion is not the String property of the enclosing class (Copilot review of #687)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    var msg: String = ""
+    companion object {
+        var msg: Int = 0
+        fun f() {
+            msg += 1
+            msg += 2
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>companion object: a String property of the companion counts</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    companion object {
+        var msg: String = ""
+        fun f() {
+            msg += "a"
+            msg += "b" // bad
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>primary constructor var property of type String counts</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+class Foo(var msg: String) {
+    fun f() {
+        msg += "a"
+        msg += "b" // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>primary constructor var property of type Int does not count</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo(var msg: Int) {
+    fun f() {
+        msg += 1
+        msg += 2
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>this.other.msg is a property of another receiver, not this.msg</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        this.other.msg += 1
+        this.other.msg += 2
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>report the last concat to this.msg, not an update of this.other.msg</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        this.msg += "a"
+        this.msg += "b" // bad
+        this.other.msg += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>one concat to this.msg and one update of this.other.msg are not two concats to the same String</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        this.msg += "a"
+        this.other.msg += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
+</test-data>
