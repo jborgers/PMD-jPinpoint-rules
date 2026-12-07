@@ -665,4 +665,115 @@ fun f() {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>companion object: an Int property of the companion is not the String property of the enclosing class (Copilot review of #687)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo {
+    var msg: String = ""
+    companion object {
+        var msg: Int = 0
+        fun f() {
+            msg += 1
+            msg += 2
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>companion object: a String property of the companion counts</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+class Foo {
+    companion object {
+        var msg: String = ""
+        fun f() {
+            msg += "a"
+            msg += "b" // bad
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>primary constructor var property of type String counts</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+class Foo(var msg: String) {
+    fun f() {
+        msg += "a"
+        msg += "b" // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>primary constructor var property of type Int does not count</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Foo(var msg: Int) {
+    fun f() {
+        msg += 1
+        msg += 2
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>this.other.msg is a property of another receiver, not this.msg</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        this.other.msg += 1
+        this.other.msg += 2
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>report the last concat to this.msg, not an update of this.other.msg</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        this.msg += "a"
+        this.msg += "b" // bad
+        this.other.msg += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>one concat to this.msg and one update of this.other.msg are not two concats to the same String</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Other { var msg: Int = 0 }
+
+class Foo(private val other: Other) {
+    var msg: String = ""
+    fun f() {
+        this.msg += "a"
+        this.other.msg += 1
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
