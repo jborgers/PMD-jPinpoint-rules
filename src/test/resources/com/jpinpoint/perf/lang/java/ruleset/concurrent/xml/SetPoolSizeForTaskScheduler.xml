@@ -309,4 +309,105 @@ public class H {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>no violation: pool size set with a method reference</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> size) {}
+
+    private ThreadPoolTaskScheduler good() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        apply(scheduler::setPoolSize);
+        return scheduler;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: method reference on another instance does not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> size) {}
+
+    private ThreadPoolTaskScheduler bad(ThreadPoolTaskScheduler other) {
+        apply(other::setPoolSize);
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        return scheduler;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: method reference in a called helper method</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> size) {}
+
+    private void configure(ThreadPoolTaskScheduler s) {
+        apply(s::setPoolSize);
+    }
+
+    private ThreadPoolTaskScheduler good() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        configure(scheduler);
+        return scheduler;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: method reference on a field with this</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+
+    private void apply(Consumer<Integer> size) {}
+
+    void init() {
+        apply(this.scheduler::setPoolSize);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: method reference to a same named method of another type in a called helper method does not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    static class Other { void setPoolSize(int i) {} }
+
+    private void apply(Consumer<Integer> size) {}
+
+    private void configure(Other o) {
+        apply(o::setPoolSize);
+    }
+
+    private void bad(Other o) {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        configure(o);
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>

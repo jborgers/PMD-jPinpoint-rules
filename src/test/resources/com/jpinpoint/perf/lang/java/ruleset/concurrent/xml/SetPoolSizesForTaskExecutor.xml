@@ -864,4 +864,165 @@ public class H {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>no violation: core and max pool size set with method references on a local</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private ThreadPoolTaskExecutor good() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        apply(executor::setCorePoolSize, executor::setMaxPoolSize);
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: only core pool size set with a method reference</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> core) {}
+
+    private ThreadPoolTaskExecutor bad() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad, max not set
+        apply(executor::setCorePoolSize);
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: method references on another instance do not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private ThreadPoolTaskExecutor bad(ThreadPoolTaskExecutor other) {
+        apply(other::setCorePoolSize, other::setMaxPoolSize);
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: method references on a field, plain and with this</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    void init() {
+        apply(this.executor::setCorePoolSize, executor::setMaxPoolSize);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: method references in a called helper method</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private void configure(ThreadPoolTaskExecutor e) {
+        apply(e::setCorePoolSize, e::setMaxPoolSize);
+    }
+
+    private ThreadPoolTaskExecutor good() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        configure(executor);
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: builder methods as method references</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+import java.util.function.Function;
+
+public class Foo {
+    private void apply(Function<Integer, ThreadPoolTaskExecutorBuilder> core, Function<Integer, ThreadPoolTaskExecutorBuilder> max) {}
+
+    private void good() {
+        ThreadPoolTaskExecutorBuilder builder = new ThreadPoolTaskExecutorBuilder();
+        apply(builder::corePoolSize, builder::maxPoolSize);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: method references to same named methods of another type in a called helper method do not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    static class Other { void setCorePoolSize(int i) {} void setMaxPoolSize(int i) {} }
+
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private void configure(Other o) {
+        apply(o::setCorePoolSize, o::setMaxPoolSize);
+    }
+
+    private void bad(Other o) {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        configure(o);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: builder-named method references of another type in a called helper method do not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+import java.util.function.Consumer;
+
+public class Foo {
+    static class Other { void corePoolSize(int i) {} void maxPoolSize(int i) {} }
+
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private void configure(Other o) {
+        apply(o::corePoolSize, o::maxPoolSize);
+    }
+
+    private void bad(Other o) {
+        ThreadPoolTaskExecutorBuilder builder = new ThreadPoolTaskExecutorBuilder(); //bad
+        configure(o);
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>

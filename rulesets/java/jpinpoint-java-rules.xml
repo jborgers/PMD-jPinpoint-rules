@@ -5163,13 +5163,15 @@ class Good1 {
          (: calls made on the created instance: a builder chain around the constructor call, or calls on the variable or on a chain
             starting at the variable (b.corePoolSize(1).maxPoolSize(2)), not when the variable only appears as argument.
             For fields, skip same named locals or parameters (shadowing). :)
-         $own := (ancestor::MethodCall | $scope//MethodCall[exists($var) and (let $m := . return exists(.//*[
+         $own := (ancestor::MethodCall | $scope//(MethodCall | MethodReference)[exists($var) and (let $m := . return exists(.//*[
              (self::FieldAccess or (self::VariableAccess and not(($scope[self::ClassBody] or $thisTarget) and ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
              and @Name = $var and not(ancestor::ArgumentList[ancestor::MethodCall[. is $m]])]))]),
          (: calls of the instance plus all calls in called methods of the same class, in those any receiver counts :)
-         $all := ($own | $helpers//MethodCall)
+         $all := ($own | $helpers//(MethodCall | MethodReference))
      (: violation unless the pool size is set, checked on the method signature so a same named method of another type does not count :)
-     return not($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler#setPoolSize(int)')])]
+     (: matchesSig does not work on method references (scheduler::setPoolSize), those are checked on method name and type of the qualifier :)
+     return not($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler#setPoolSize(int)')]
+                | $all[self::MethodReference][@MethodName = 'setPoolSize' and *[1][pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler')]])]
     ]]>
                 </value>
             </property>
@@ -5238,18 +5240,23 @@ private ThreadPoolTaskScheduler good() {
          $thisTarget := exists($top/parent::AssignmentExpression[*[2] is $top]/*[1][self::FieldAccess]),
          (: calls made on the created instance: the fluent chain around the constructor call, or calls on the variable, not when the variable only appears as argument.
             For fields, skip same named locals or parameters (shadowing). :)
-         $own := ($chain | $scope//MethodCall[exists($var) and (let $m := . return exists(.//*[
+         $own := ($chain | $scope//(MethodCall | MethodReference)[exists($var) and (let $m := . return exists(.//*[
              (self::FieldAccess or (self::VariableAccess and not(($scope[self::ClassBody] or $thisTarget) and ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
              and @Name = $var and not(ancestor::ArgumentList[ancestor::MethodCall[. is $m]])]))]),
          (: calls on the instance plus all calls in called methods of the same class, in those any receiver counts :)
-         $all := ($own | $helpers//MethodCall)
-     (: violation unless both sizes are set, checked on the method signature so same named methods of other types do not count :)
-     return not($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setCorePoolSize(int)')
+         $all := ($own | $helpers//(MethodCall | MethodReference))
+     (: violation unless both sizes are set, checked on the method signature so same named methods of other types do not count.
+        matchesSig does not work on method references (executor::setCorePoolSize), those are checked on method name and type of the qualifier. :)
+     return not(($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setCorePoolSize(int)')
                      or pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#corePoolSize(int)')
                      or pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#corePoolSize(int)')]
-         and $all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setMaxPoolSize(int)')
+                | $all[self::MethodReference][(@MethodName = 'setCorePoolSize' and *[1][pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor')])
+                     or (@MethodName = 'corePoolSize' and *[1][pmd-java:typeIs('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder') or pmd-java:typeIs('org.springframework.boot.task.TaskExecutorBuilder')])])
+         and ($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setMaxPoolSize(int)')
                      or pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#maxPoolSize(int)')
-                     or pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#maxPoolSize(int)')])]
+                     or pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#maxPoolSize(int)')]
+                | $all[self::MethodReference][(@MethodName = 'setMaxPoolSize' and *[1][pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor')])
+                     or (@MethodName = 'maxPoolSize' and *[1][pmd-java:typeIs('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder') or pmd-java:typeIs('org.springframework.boot.task.TaskExecutorBuilder')])]))]
     ]]>
                 </value>
             </property>
