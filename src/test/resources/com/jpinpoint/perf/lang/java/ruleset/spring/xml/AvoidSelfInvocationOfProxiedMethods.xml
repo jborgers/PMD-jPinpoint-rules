@@ -1,0 +1,423 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>violation: call without receiver and on this to a @Transactional method of the same bean</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>7,8,9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class OrderService {
+    void placeOrder() {
+        store(); // bad
+        this.store(); // bad
+        OrderService.this.store(); // bad
+    }
+
+    @Transactional
+    public void store() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: each stereotype makes the class a bean</description>
+        <expected-problems>5</expected-problems>
+        <expected-linenumbers>10,16,22,28,34</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Controller;
+import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.scheduling.annotation.Async;
+
+@Service
+class A {
+    void a() { run(); } // bad
+    @Async void run() {}
+}
+
+@Component
+class B {
+    void a() { run(); } // bad
+    @Async void run() {}
+}
+
+@Controller
+class C {
+    void a() { run(); } // bad
+    @Async void run() {}
+}
+
+@Repository
+class D {
+    void a() { run(); } // bad
+    @Async void run() {}
+}
+
+@RestController
+class E {
+    void a() { run(); } // bad
+    @Async void run() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: each annotation that works through a proxy</description>
+        <expected-problems>20</expected-problems>
+        <expected-linenumbers>24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43</expected-linenumbers>
+        <code><![CDATA[
+import io.github.resilience4j.bulkhead.annotation.Bulkhead;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+import io.github.resilience4j.retry.annotation.Retry;
+import io.github.resilience4j.timelimiter.annotation.TimeLimiter;
+import io.micrometer.core.annotation.Timed;
+import io.micrometer.observation.annotation.Observed;
+import jakarta.annotation.security.RolesAllowed;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
+import org.springframework.resilience.annotation.ConcurrencyLimit;
+import org.springframework.retry.annotation.Retryable;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.security.access.annotation.Secured;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    void all() {
+        async(); // bad
+        cacheable(); // bad
+        cachePut(); // bad
+        cacheEvict(); // bad
+        caching(); // bad
+        retryable(); // bad
+        retryable2(); // bad
+        concurrencyLimit(); // bad
+        preAuthorize(); // bad
+        postAuthorize(); // bad
+        secured(); // bad
+        rolesAllowed(); // bad
+        circuitBreaker(); // bad
+        retry(); // bad
+        rateLimiter(); // bad
+        bulkhead(); // bad
+        timeLimiter(); // bad
+        timed(); // bad
+        observed(); // bad
+        jakartaTransactional(); // bad
+    }
+
+    @Async void async() {}
+    @Cacheable("c") String cacheable() { return null; }
+    @CachePut("c") String cachePut() { return null; }
+    @CacheEvict("c") void cacheEvict() {}
+    @Caching(evict = @CacheEvict("c")) void caching() {}
+    @Retryable void retryable() {}
+    @org.springframework.resilience.annotation.Retryable void retryable2() {}
+    @ConcurrencyLimit(1) void concurrencyLimit() {}
+    @PreAuthorize("true") void preAuthorize() {}
+    @PostAuthorize("true") void postAuthorize() {}
+    @Secured("ROLE_A") void secured() {}
+    @RolesAllowed("A") void rolesAllowed() {}
+    @CircuitBreaker(name = "a") void circuitBreaker() {}
+    @Retry(name = "a") void retry() {}
+    @RateLimiter(name = "a") void rateLimiter() {}
+    @Bulkhead(name = "a") void bulkhead() {}
+    @TimeLimiter(name = "a") void timeLimiter() {}
+    @Timed void timed() {}
+    @Observed void observed() {}
+    @jakarta.transaction.Transactional void jakartaTransactional() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: call on another bean, on a self injected proxy, on super, or on another object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class Base {
+    @Transactional
+    public void inherited() {}
+}
+
+@Service
+class OrderService extends Base {
+    @Autowired @Lazy private OrderService self;
+    @Autowired private Other other;
+
+    void placeOrder() {
+        self.store();
+        other.store();
+        this.other.store();
+        super.inherited();
+        new OrderService().store();
+    }
+
+    @Transactional
+    public void store() {}
+}
+
+@Service
+class Other {
+    @Transactional
+    public void store() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: the called method has no annotation that works through a proxy</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    void a() {
+        b();
+        this.b();
+    }
+
+    void b() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: class is not a Spring bean</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.transaction.annotation.Transactional;
+
+class Foo {
+    void a() {
+        b();
+        c();
+    }
+
+    @Async void b() {}
+    @Transactional public void c() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>transactional caller: no violation when the called method has no settings, violation with settings</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>10,11,15</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class Foo {
+    @Transactional
+    void a() {
+        plain();
+        requiresNew(); // bad
+        readOnly(); // bad
+    }
+
+    void notTransactional() {
+        plain(); // bad
+    }
+
+    @Transactional
+    void plain() {}
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    void requiresNew() {}
+
+    @Transactional(readOnly = true)
+    void readOnly() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>transactional class: callers are transactional already, only a callee with settings is reported</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+class Foo {
+    void a() {
+        plain();
+        requiresNew(); // bad
+    }
+
+    @Transactional
+    void plain() {}
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    void requiresNew() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>transactional caller: also exempt for the jakarta annotation on the called method</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class Foo {
+    @Transactional
+    void a() {
+        plain();
+        withSettings(); // bad
+    }
+
+    @jakarta.transaction.Transactional
+    void plain() {}
+
+    @jakarta.transaction.Transactional(jakarta.transaction.Transactional.TxType.REQUIRES_NEW)
+    void withSettings() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>arity: the called method is matched by name and number of arguments</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    void a() {
+        run(1); // bad
+        run(1, 2);
+        run();
+    }
+
+    @Async void run(int a) {}
+    void run(int a, int b) {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>known limitation: an overload with the same number of arguments but another type is reported</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    void a() {
+        run("x"); // bad, false positive: the overload run(String) is not annotated
+    }
+
+    @Async void run(int a) {}
+    void run(String s) {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>calls in lambdas are reported, a call within a nested class that is not a bean is not</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    void a() {
+        Runnable r = () -> run(); // bad
+    }
+
+    @Async void run() {}
+
+    static class Helper {
+        void b() {
+            run();
+        }
+
+        @Async void run() {}
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>a call within a constructor or initializer is reported</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    Foo() {
+        run(); // bad
+    }
+
+    @Async void run() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: an annotated method of the same name in a nested class is not the called method</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    void a() {
+        run();
+    }
+
+    void run() {}
+
+    static class Inner {
+        @Async void run() {}
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>jakarta transactional caller: no violation when the called method has no settings</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class Foo {
+    @jakarta.transaction.Transactional
+    void a() {
+        plain();
+    }
+
+    @Transactional
+    void plain() {}
+}
+        ]]></code>
+    </test-code>
+</test-data>

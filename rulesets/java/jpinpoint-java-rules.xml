@@ -7303,6 +7303,91 @@ public ModelAndView initialOverviewRender(RenderRequest request, String viewName
         ]]></example>
     </rule>
 
+    <rule name="AvoidSelfInvocationOfProxiedMethods"
+          language="java"
+          message="A call to a method of the same bean bypasses the Spring proxy: the annotation on the called method has no effect."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#ipf02"
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule">
+        <description>
+            Problem: Spring and libraries apply annotations like @Transactional, @Async, @Cacheable, @PreAuthorize and @CircuitBreaker through a proxy around the bean.
+            A call to another method of the same class (foo() or this.foo()) goes directly to the target and skips the proxy, so the annotation on the called method is silently ignored.
+            Solution: move the called method to another bean, or call it through a self injected proxy. See the docs for the annotations, exceptions and limitations.
+            (jpinpoint-rules)</description>
+        <priority>2</priority>
+        <properties>
+            <property name="tags" value="bad-practice,jpinpoint-rule,suspicious" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: A call without receiver, or on this, to a method of the same Spring bean: the proxy is skipped, so the proxy based annotation on the called method is ignored.
+   The called method is matched by name and number of arguments, so an overload with the same number of arguments may give a false positive.
+   The keys (name/number of arguments) of the proxied methods are computed once per bean, to keep this linear in class size. :)
+//ClassDeclaration[
+          pmd-java:hasAnnotation('org.springframework.stereotype.Service')
+          or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+          or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
+          or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
+          or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
+        ]/(
+  let $cls := .,
+      (: methods with an annotation that works through a proxy, except Transactional :)
+      $proxied := ClassBody/MethodDeclaration[
+          pmd-java:hasAnnotation('org.springframework.scheduling.annotation.Async')
+          or pmd-java:hasAnnotation('org.springframework.cache.annotation.Cacheable')
+          or pmd-java:hasAnnotation('org.springframework.cache.annotation.CachePut')
+          or pmd-java:hasAnnotation('org.springframework.cache.annotation.CacheEvict')
+          or pmd-java:hasAnnotation('org.springframework.cache.annotation.Caching')
+          or pmd-java:hasAnnotation('org.springframework.retry.annotation.Retryable')
+          or pmd-java:hasAnnotation('org.springframework.resilience.annotation.Retryable')
+          or pmd-java:hasAnnotation('org.springframework.resilience.annotation.ConcurrencyLimit')
+          or pmd-java:hasAnnotation('org.springframework.security.access.prepost.PreAuthorize')
+          or pmd-java:hasAnnotation('org.springframework.security.access.prepost.PostAuthorize')
+          or pmd-java:hasAnnotation('org.springframework.security.access.annotation.Secured')
+          or pmd-java:hasAnnotation('jakarta.annotation.security.RolesAllowed')
+          or pmd-java:hasAnnotation('io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker')
+          or pmd-java:hasAnnotation('io.github.resilience4j.retry.annotation.Retry')
+          or pmd-java:hasAnnotation('io.github.resilience4j.ratelimiter.annotation.RateLimiter')
+          or pmd-java:hasAnnotation('io.github.resilience4j.bulkhead.annotation.Bulkhead')
+          or pmd-java:hasAnnotation('io.github.resilience4j.timelimiter.annotation.TimeLimiter')
+          or pmd-java:hasAnnotation('io.micrometer.core.annotation.Timed')
+          or pmd-java:hasAnnotation('io.micrometer.observation.annotation.Observed')
+        ] ! concat(@Name, '/', @Arity),
+      (: Transactional methods: no problem when the caller is transactional already, also by its class, unless the method has settings :)
+      $txPlain := ClassBody/MethodDeclaration[
+          pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional')
+        ] ! concat(@Name, '/', @Arity),
+      (: Transactional methods with settings like REQUIRES_NEW: ignored by the self-invocation, always reported :)
+      $txSettings := ClassBody/MethodDeclaration[
+          (pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional'))
+          and ModifierList/Annotation[pmd-java:typeIs('org.springframework.transaction.annotation.Transactional') or pmd-java:typeIs('jakarta.transaction.Transactional')]/AnnotationMemberList
+        ] ! concat(@Name, '/', @Arity)
+  return $cls//MethodCall[
+    (: the nearest class: calls in a nested class that is not a bean are not reported :)
+    ancestor::ClassDeclaration[1] is $cls
+    and not(*[1][not(self::ArgumentList or self::ThisExpression)])
+    and (let $key := concat(@MethodName, '/', count(ArgumentList/*)) return
+         $key = ($proxied, $txSettings)
+         or ($key = $txPlain
+             and not(exists((ancestor::MethodDeclaration[1] | $cls)[pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional')]))))
+  ]
+)
+]]></value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+@Service
+class OrderService {
+    void placeOrder() {
+        store(); // bad: the proxy is bypassed, there is no transaction
+    }
+
+    @Transactional
+    public void store() {}
+}
+            ]]>
+        </example>
+    </rule>
+
     <rule name="AvoidSimpleCaches" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule" language="java" message="Avoid simple caching in production"
           externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#ic18">
         <description>Simple caches are used. Problem: Simple caching is meant for testing and prototyping plus it lacks manageability and monitorability.&#13;
