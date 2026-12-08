@@ -238,4 +238,51 @@ class Foo {
 }
      ]]></code>
     </test-code>
+
+    <test-code>
+        <description>violation: computeIfAbsent on a map in a local variable is no cache, the map is new on every call, #722</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>11</expected-linenumbers>
+        <code><![CDATA[
+import java.util.HashMap;
+import java.util.Map;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
+
+class Foo {
+    JAXBContext bad(Class<?> type) {
+        Map<Class<?>, JAXBContext> cache = new HashMap<>(); // empty on every call
+        return cache.computeIfAbsent(type, c -> {
+            try {
+                return JAXBContext.newInstance(c); // bad
+            } catch (JAXBException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+}
+     ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: computeIfAbsent on a map parameter, may be a cache owned by the caller, #722</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.Map;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
+
+class Foo {
+    JAXBContext good(Map<Class<?>, JAXBContext> cache, Class<?> type) {
+        return cache.computeIfAbsent(type, c -> {
+            try {
+                return JAXBContext.newInstance(c);
+            } catch (JAXBException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+}
+     ]]></code>
+    </test-code>
 </test-data>

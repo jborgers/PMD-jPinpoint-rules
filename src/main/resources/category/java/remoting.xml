@@ -76,7 +76,10 @@ class Good {
   ]]
   (: Map.computeIfAbsent and ThreadLocal.withInitial: created once per key or once per thread :)
   [not(ancestor::LambdaExpression/parent::ArgumentList/parent::MethodCall[
-      pmd-java:matchesSig('java.util.Map#computeIfAbsent(_,_)') or pmd-java:matchesSig('java.lang.ThreadLocal#withInitial(_)')])]
+      (pmd-java:matchesSig('java.util.Map#computeIfAbsent(_,_)')
+        (: only a cache when the map outlives the call: not a map in a local variable :)
+        and not(*[1][self::VariableAccess and @Name = ancestor::MethodDeclaration[1]//LocalVariableDeclaration//VariableId/@Name]))
+      or pmd-java:matchesSig('java.lang.ThreadLocal#withInitial(_)')])]
                 ]]></value>
             </property>
         </properties>
