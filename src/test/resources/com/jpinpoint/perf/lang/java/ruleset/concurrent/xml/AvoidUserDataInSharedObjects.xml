@@ -107,4 +107,29 @@ public class Issue396 implements BaseHazelcastProperties {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: a servlet Filter or HandlerInterceptor is shared, also without a stereotype annotation; a plain class is not</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>4,8,12</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.web.servlet.HandlerInterceptor;
+
+class JakartaFilter implements jakarta.servlet.Filter {
+    private String sessionId; // bad
+}
+
+class JavaxFilter implements javax.servlet.Filter {
+    private String sessionId; // bad
+}
+
+class MyInterceptor implements HandlerInterceptor {
+    private String sessionId; // bad
+}
+
+class PlainClass {
+    private String sessionId;
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

@@ -716,4 +716,36 @@ class ReqScopeAspect {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: a servlet Filter or HandlerInterceptor is shared, also without a stereotype annotation; a plain class is not</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>7,11,15,19</expected-linenumbers>
+        <code><![CDATA[
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+class JakartaFilter implements jakarta.servlet.Filter {
+    private final List<String> services = new ArrayList<>(); // bad
+}
+
+class JavaxFilter implements javax.servlet.Filter {
+    private final List<String> services = new ArrayList<>(); // bad
+}
+
+class MyInterceptor implements HandlerInterceptor {
+    private final List<String> services = new ArrayList<>(); // bad
+}
+
+class MySpringFilter extends OncePerRequestFilter {
+    private final List<String> services = new ArrayList<>(); // bad
+}
+
+class PlainClass {
+    private final List<String> services = new ArrayList<>();
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
