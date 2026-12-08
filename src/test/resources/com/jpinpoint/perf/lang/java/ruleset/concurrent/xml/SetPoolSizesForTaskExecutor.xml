@@ -1,0 +1,1028 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>violation: no pool sizes set</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>5,11</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    private ThreadPoolTaskExecutor bad() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        executor.setQueueCapacity(10);
+        return executor;
+    }
+
+    private ThreadPoolTaskExecutor bad2() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad, max not set
+        executor.setCorePoolSize(10);
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: core and max pool size set</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    private ThreadPoolTaskExecutor good() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+        executor.setQueueCapacity(10);
+        executor.initialize();
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: field initializers and constructor without pool sizes</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>4,5,9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    private final ThreadPoolTaskExecutor field = new ThreadPoolTaskExecutor(); //bad
+    private ThreadPoolTaskExecutor other = new ThreadPoolTaskExecutor(); //bad
+    private ThreadPoolTaskExecutor inCtor;
+
+    public Foo() {
+        inCtor = new ThreadPoolTaskExecutor(); //bad
+        inCtor.setQueueCapacity(10);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: sizes set elsewhere in the same class</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import javax.annotation.PostConstruct;
+
+public class Foo {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+    @PostConstruct
+    void init() {
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+        executor.initialize();
+    }
+}
+
+class Bar {
+    private final ThreadPoolTaskExecutor executor;
+
+    Bar() {
+        executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: subclass of ThreadPoolTaskExecutor without pool sizes</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+class MyExecutor extends ThreadPoolTaskExecutor {}
+
+public class Foo {
+    private MyExecutor bad() { return new MyExecutor(); } //bad
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: builder without pool sizes</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>6,10,14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+import org.springframework.boot.task.TaskExecutorBuilder;
+
+public class Foo {
+    Object bad() {
+        return new ThreadPoolTaskExecutorBuilder().queueCapacity(10).build(); //bad
+    }
+
+    Object bad2() {
+        return new TaskExecutorBuilder().threadNamePrefix("x").build(); //bad
+    }
+
+    Object bad3() {
+        return new ThreadPoolTaskExecutorBuilder().corePoolSize(10).build(); //bad, max not set
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: builder with core and max pool size</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object good() {
+        return new ThreadPoolTaskExecutorBuilder().corePoolSize(10).maxPoolSize(20).queueCapacity(10).build();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: sizes are set in other methods of the same class that are called</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    ThreadPoolTaskExecutor viaHelper() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        configure(executor);
+        return executor;
+    }
+
+    ThreadPoolTaskExecutor viaTwoHelpers() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        configureCore(executor);
+        configureMax(executor);
+        return executor;
+    }
+
+    ThreadPoolTaskExecutor viaWrappedConstructorCall() {
+        return configure(new ThreadPoolTaskExecutor());
+    }
+
+    Object builderViaHelper() {
+        return sized(new ThreadPoolTaskExecutorBuilder()).build();
+    }
+
+    private ThreadPoolTaskExecutor configure(ThreadPoolTaskExecutor executor) {
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+        return executor;
+    }
+
+    private void configureCore(ThreadPoolTaskExecutor executor) {
+        executor.setCorePoolSize(10);
+    }
+
+    private void configureMax(ThreadPoolTaskExecutor executor) {
+        executor.setMaxPoolSize(20);
+    }
+
+    private ThreadPoolTaskExecutorBuilder sized(ThreadPoolTaskExecutorBuilder builder) {
+        return builder.corePoolSize(10).maxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: constructor calls a method that sets the sizes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    private final ThreadPoolTaskExecutor executor;
+
+    Foo() {
+        executor = new ThreadPoolTaskExecutor();
+        init();
+    }
+
+    private void init() {
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: called methods set only some sizes, or sizes are set in a method that is not called</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,11,17</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    ThreadPoolTaskExecutor onlyCore() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad, max not set by helper
+        configureCore(executor);
+        return executor;
+    }
+
+    ThreadPoolTaskExecutor unrelatedHelper() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad, helper sets no sizes
+        decorate(executor);
+        return executor;
+    }
+
+    ThreadPoolTaskExecutor notCalled() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad, configure is not called
+        return executor;
+    }
+
+    private void configureCore(ThreadPoolTaskExecutor executor) {
+        executor.setCorePoolSize(10);
+    }
+
+    private void decorate(ThreadPoolTaskExecutor executor) {
+        executor.setThreadNamePrefix("x-");
+    }
+
+    private void configure(ThreadPoolTaskExecutor executor) {
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: configured and unconfigured instances in the same scope</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>7,14,23,26</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object two() {
+        ThreadPoolTaskExecutor configured = new ThreadPoolTaskExecutor();
+        ThreadPoolTaskExecutor unconfigured = new ThreadPoolTaskExecutor(); //bad
+        configured.setCorePoolSize(10);
+        configured.setMaxPoolSize(20);
+        return unconfigured;
+    }
+
+    Object twoReversed() {
+        ThreadPoolTaskExecutor unconfigured = new ThreadPoolTaskExecutor(); //bad
+        ThreadPoolTaskExecutor configured = new ThreadPoolTaskExecutor();
+        configured.setCorePoolSize(10);
+        configured.setMaxPoolSize(20);
+        return unconfigured;
+    }
+
+    Object twoBuilders() {
+        Object ok = new ThreadPoolTaskExecutorBuilder().corePoolSize(10).maxPoolSize(20).build();
+        return new ThreadPoolTaskExecutorBuilder().queueCapacity(10).build(); //bad
+    }
+
+    private final ThreadPoolTaskExecutor a = new ThreadPoolTaskExecutor(); //bad
+    private final ThreadPoolTaskExecutor b = new ThreadPoolTaskExecutor();
+
+    void init() {
+        b.setCorePoolSize(10);
+        b.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: fields configured via this and instances assigned later</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    private ThreadPoolTaskExecutor executor;
+
+    void init() {
+        this.executor = new ThreadPoolTaskExecutor();
+        this.executor.setCorePoolSize(10);
+        this.executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: field is not configured, a local of the same name in another method is</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+
+    void other(ThreadPoolTaskExecutor param) {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: stored builder with sizes retained, in a chain or assigned back</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object chain() {
+        var b = new ThreadPoolTaskExecutorBuilder();
+        return b.corePoolSize(10).maxPoolSize(20).build();
+    }
+
+    Object assignedChain() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        b = b.corePoolSize(10).maxPoolSize(20);
+        return b.build();
+    }
+
+    Object assignedSeparately() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        b = b.corePoolSize(10);
+        b = b.maxPoolSize(20);
+        return b.build();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: static and instance initializer blocks without pool sizes</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,10</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    static ThreadPoolTaskExecutor sExec;
+    ThreadPoolTaskExecutor iExec;
+    static {
+        sExec = new ThreadPoolTaskExecutor(); //bad
+    }
+    {
+        iExec = new ThreadPoolTaskExecutor(); //bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: initializer blocks with pool sizes</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    static ThreadPoolTaskExecutor sExec;
+    static {
+        sExec = new ThreadPoolTaskExecutor();
+        sExec.setCorePoolSize(10);
+        sExec.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: variable only used as argument of the configuring call is not configured itself</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    void copy() {
+        ThreadPoolTaskExecutor a = new ThreadPoolTaskExecutor(); //bad
+        ThreadPoolTaskExecutor b = new ThreadPoolTaskExecutor();
+        b.setCorePoolSize(a.getCorePoolSize());
+        b.setMaxPoolSize(a.getMaxPoolSize());
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: field not configured, a parameter of the same name in another method is</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+
+    void other(ThreadPoolTaskExecutor executor) {
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: only the max pool size is set</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    ThreadPoolTaskExecutor onlyMax() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        executor.setMaxPoolSize(20);
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: created in a lambda or as method argument without sizes</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>6,9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+import java.util.function.Supplier;
+
+public class Foo {
+    private final Supplier<ThreadPoolTaskExecutor> supplier = () -> new ThreadPoolTaskExecutor(); //bad
+
+    void register(java.util.List<Object> list) {
+        list.add(new ThreadPoolTaskExecutor()); //bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: not a ThreadPoolTaskExecutor</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    class MyExecutor {}
+    Object other() {
+        return new MyExecutor();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: same named setters or builder methods on another type do not configure the executor</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>6,12</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object create() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        configureOther(new MyPool());
+        return executor;
+    }
+
+    Object createBuilt() {
+        ThreadPoolTaskExecutorBuilder builder = new ThreadPoolTaskExecutorBuilder(); //bad
+        MyPool pool = new MyPool();
+        pool.corePoolSize(10);
+        pool.maxPoolSize(20);
+        return builder.build();
+    }
+
+    private void configureOther(MyPool pool) {
+        pool.setCorePoolSize(10);
+        pool.setMaxPoolSize(20);
+    }
+
+    static class MyPool {
+        void setCorePoolSize(int n) {}
+        void setMaxPoolSize(int n) {}
+        MyPool corePoolSize(int n) { return this; }
+        MyPool maxPoolSize(int n) { return this; }
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: sizes set via a subclass of ThreadPoolTaskExecutor</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    ThreadPoolTaskExecutor create() {
+        MyExecutor executor = new MyExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+        return executor;
+    }
+
+    static class MyExecutor extends ThreadPoolTaskExecutor {}
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: sizing chain on the builder variable is used</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object assigned() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        b = b.corePoolSize(10).maxPoolSize(20).queueCapacity(10);
+        return b.build();
+    }
+
+    Object returned() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        return b.corePoolSize(10).maxPoolSize(20).queueCapacity(10).build();
+    }
+
+    Object passedOn() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        return use(b.corePoolSize(10).maxPoolSize(20));
+    }
+
+    Object use(ThreadPoolTaskExecutorBuilder b) {
+        return b.build();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>overloads: only the invoked overload by argument count counts</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class Foo {
+    ThreadPoolTaskExecutor noArgs() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        configure();
+        return executor;
+    }
+
+    ThreadPoolTaskExecutor withArg() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        configure(executor);
+        return executor;
+    }
+
+    private void configure() {
+    }
+
+    private void configure(ThreadPoolTaskExecutor executor) {
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>limitation: a discarded builder result is not detected by this rule, the sizes are called on the builder</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object discarded() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder();
+        b.corePoolSize(10);
+        b.maxPoolSize(20);
+        return b.build();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>builder created as a fluent chain and assigned to a variable, sizes set later on the variable</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,23</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object sizedLater() {
+        var b = new ThreadPoolTaskExecutorBuilder().queueCapacity(10);
+        return b.corePoolSize(10).maxPoolSize(20).build();
+    }
+
+    Object notSized() {
+        var b = new ThreadPoolTaskExecutorBuilder().queueCapacity(10); //bad
+        return b.build();
+    }
+
+    Object assignedChain() {
+        ThreadPoolTaskExecutorBuilder b;
+        b = new ThreadPoolTaskExecutorBuilder().queueCapacity(10);
+        b = b.corePoolSize(10).maxPoolSize(20);
+        return b.build();
+    }
+
+    Object notSizedAssigned() {
+        ThreadPoolTaskExecutorBuilder b;
+        b = new ThreadPoolTaskExecutorBuilder().queueCapacity(10); //bad
+        return b.build();
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>builder as argument of another call is not the chain of that call</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+
+public class Foo {
+    Object create() {
+        ThreadPoolTaskExecutorBuilder b = new ThreadPoolTaskExecutorBuilder(); //bad
+        return register(b.build(), new ThreadPoolTaskExecutorBuilder().corePoolSize(10).maxPoolSize(20));
+    }
+
+    Object register(Object a, Object b) {
+        return a;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: field is not configured, a constructor parameter or local of the same name is</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>4,13</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class A {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+
+    A(ThreadPoolTaskExecutor executor) {
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+
+class B {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+
+    B() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: field configured in the constructor via this</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class A {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+    A() {
+        this.executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: a same named method with the same number of arguments on another object is not a helper</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class D {
+    interface Service {
+        void configure(Object settings);
+    }
+
+    ThreadPoolTaskExecutor create(Service service) {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        service.configure(new Object());
+        return executor;
+    }
+
+    private void configure(Object settings) {
+        ThreadPoolTaskExecutor unrelated = new ThreadPoolTaskExecutor();
+        unrelated.setCorePoolSize(10);
+        unrelated.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: helper called without receiver or on this</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class D {
+    ThreadPoolTaskExecutor plain() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        configure(executor);
+        return executor;
+    }
+
+    ThreadPoolTaskExecutor viaThis() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        this.configure(executor);
+        return executor;
+    }
+
+    private void configure(ThreadPoolTaskExecutor e) {
+        e.setCorePoolSize(10);
+        e.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: sibling blocks declare a local of the same name, only the other one is configured</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>6,16</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class H {
+    void branches(boolean flag) {
+        if (flag) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        } else {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+            executor.setCorePoolSize(10);
+            executor.setMaxPoolSize(20);
+        }
+    }
+
+    void loops(int n) {
+        for (int i = 0; i < n; i++) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        }
+        for (int i = 0; i < n; i++) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+            executor.setCorePoolSize(10);
+            executor.setMaxPoolSize(20);
+        }
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: local configured in its own block, also after the block with another local of the same name</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class H {
+    void create(boolean flag) {
+        if (flag) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+            executor.setCorePoolSize(10);
+            executor.setMaxPoolSize(20);
+        }
+        ThreadPoolTaskExecutor second = new ThreadPoolTaskExecutor();
+        second.setCorePoolSize(10);
+        second.setMaxPoolSize(20);
+    }
+
+    void helperInBlock(boolean flag) {
+        if (flag) {
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+            configure(executor);
+        }
+    }
+
+    private void configure(ThreadPoolTaskExecutor e) {
+        e.setCorePoolSize(10);
+        e.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: this.field is assigned a new instance, a same named parameter or local is configured instead</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,16</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class H {
+    private ThreadPoolTaskExecutor executor;
+
+    H(ThreadPoolTaskExecutor executor) {
+        this.executor = new ThreadPoolTaskExecutor(); //bad
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+
+    void init() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+        this.executor = new ThreadPoolTaskExecutor(); //bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: this.field is assigned a new instance and configured, also with a same named parameter</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+public class H {
+    private ThreadPoolTaskExecutor executor;
+
+    H() {
+        this.executor = new ThreadPoolTaskExecutor();
+        this.executor.setCorePoolSize(10);
+        this.executor.setMaxPoolSize(20);
+    }
+
+    void init(ThreadPoolTaskExecutor executor) {
+        this.executor = new ThreadPoolTaskExecutor();
+        this.executor.setCorePoolSize(10);
+        this.executor.setMaxPoolSize(20);
+    }
+
+    void initPlain() {
+        executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(10);
+        executor.setMaxPoolSize(20);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: core and max pool size set with method references on a local</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private ThreadPoolTaskExecutor good() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        apply(executor::setCorePoolSize, executor::setMaxPoolSize);
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: only core pool size set with a method reference</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> core) {}
+
+    private ThreadPoolTaskExecutor bad() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad, max not set
+        apply(executor::setCorePoolSize);
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: method references on another instance do not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private ThreadPoolTaskExecutor bad(ThreadPoolTaskExecutor other) {
+        apply(other::setCorePoolSize, other::setMaxPoolSize);
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: method references on a field, plain and with this</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    void init() {
+        apply(this.executor::setCorePoolSize, executor::setMaxPoolSize);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: method references in a called helper method</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private void configure(ThreadPoolTaskExecutor e) {
+        apply(e::setCorePoolSize, e::setMaxPoolSize);
+    }
+
+    private ThreadPoolTaskExecutor good() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        configure(executor);
+        return executor;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: builder methods as method references</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+import java.util.function.Function;
+
+public class Foo {
+    private void apply(Function<Integer, ThreadPoolTaskExecutorBuilder> core, Function<Integer, ThreadPoolTaskExecutorBuilder> max) {}
+
+    private void good() {
+        ThreadPoolTaskExecutorBuilder builder = new ThreadPoolTaskExecutorBuilder();
+        apply(builder::corePoolSize, builder::maxPoolSize);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: method references to same named methods of another type in a called helper method do not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import java.util.function.Consumer;
+
+public class Foo {
+    static class Other { void setCorePoolSize(int i) {} void setMaxPoolSize(int i) {} }
+
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private void configure(Other o) {
+        apply(o::setCorePoolSize, o::setMaxPoolSize);
+    }
+
+    private void bad(Other o) {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); //bad
+        configure(o);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: builder-named method references of another type in a called helper method do not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.boot.task.ThreadPoolTaskExecutorBuilder;
+import java.util.function.Consumer;
+
+public class Foo {
+    static class Other { void corePoolSize(int i) {} void maxPoolSize(int i) {} }
+
+    private void apply(Consumer<Integer> core, Consumer<Integer> max) {}
+
+    private void configure(Other o) {
+        apply(o::corePoolSize, o::maxPoolSize);
+    }
+
+    private void bad(Other o) {
+        ThreadPoolTaskExecutorBuilder builder = new ThreadPoolTaskExecutorBuilder(); //bad
+        configure(o);
+    }
+}
+     ]]></code>
+    </test-code>
+</test-data>

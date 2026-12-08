@@ -1,0 +1,413 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<test-data
+        xmlns="http://pmd.sourceforge.net/rule-tests"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://pmd.sourceforge.net/rule-tests http://pmd.sourceforge.net/rule-tests_1_0_0.xsd">
+    <test-code>
+        <description>violation: pool size not set, default is 1</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>5,9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    private ThreadPoolTaskScheduler bad() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        return scheduler;
+    }
+
+    private final ThreadPoolTaskScheduler field = new ThreadPoolTaskScheduler(); //bad
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: pool size set</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    private ThreadPoolTaskScheduler good() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(5);
+        return scheduler;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: pool size is set in a called method of the same class</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    ThreadPoolTaskScheduler viaHelper() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        configure(scheduler);
+        return scheduler;
+    }
+
+    private void configure(ThreadPoolTaskScheduler scheduler) {
+        scheduler.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: called method does not set the pool size</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    ThreadPoolTaskScheduler unrelatedHelper() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        decorate(scheduler);
+        return scheduler;
+    }
+
+    private void decorate(ThreadPoolTaskScheduler scheduler) {
+        scheduler.setThreadNamePrefix("x-");
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: configured and unconfigured instances in the same scope</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    Object two() {
+        ThreadPoolTaskScheduler unconfigured = new ThreadPoolTaskScheduler(); //bad
+        ThreadPoolTaskScheduler configured = new ThreadPoolTaskScheduler();
+        configured.setPoolSize(5);
+        return unconfigured;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: field is not configured, a local of the same name in another method is</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+
+    void other() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation and no violation: assignment forms</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    private ThreadPoolTaskScheduler scheduler;
+    private ThreadPoolTaskScheduler other;
+
+    void init() {
+        this.scheduler = new ThreadPoolTaskScheduler();
+        this.scheduler.setPoolSize(5);
+        other = new ThreadPoolTaskScheduler(); //bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: pool size only used as argument</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    void copy() {
+        ThreadPoolTaskScheduler a = new ThreadPoolTaskScheduler(); //bad
+        ThreadPoolTaskScheduler b = new ThreadPoolTaskScheduler();
+        b.setPoolSize(a.getPoolSize());
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: same named setter on another type does not configure the scheduler</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    Object create() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        configureOther(new MyPool());
+        return scheduler;
+    }
+
+    private void configureOther(MyPool pool) {
+        pool.setPoolSize(5);
+    }
+
+    static class MyPool {
+        void setPoolSize(int n) {}
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>overloads: only the invoked overload by argument count counts</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class Foo {
+    ThreadPoolTaskScheduler noArgs() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        configure();
+        return scheduler;
+    }
+
+    ThreadPoolTaskScheduler withArg() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        configure(scheduler);
+        return scheduler;
+    }
+
+    private void configure() {
+    }
+
+    private void configure(ThreadPoolTaskScheduler scheduler) {
+        scheduler.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: field is not configured, a constructor parameter or local of the same name is</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>4,12</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class A {
+    private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+
+    A(ThreadPoolTaskScheduler scheduler) {
+        scheduler.setPoolSize(5);
+    }
+}
+
+class B {
+    private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+
+    B() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: a same named method with the same number of arguments on another object is not a helper</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class D {
+    interface Service {
+        void configure(Object settings);
+    }
+
+    ThreadPoolTaskScheduler create(Service service) {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        service.configure(new Object());
+        return scheduler;
+    }
+
+    private void configure(Object settings) {
+        ThreadPoolTaskScheduler unrelated = new ThreadPoolTaskScheduler();
+        unrelated.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: sibling blocks declare a local of the same name, only the other one is configured</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class H {
+    void branches(boolean flag) {
+        if (flag) {
+            ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        } else {
+            ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+            scheduler.setPoolSize(5);
+        }
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: this.field is assigned a new instance, a same named parameter or local is configured instead</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class H {
+    private ThreadPoolTaskScheduler scheduler;
+
+    H(ThreadPoolTaskScheduler scheduler) {
+        this.scheduler = new ThreadPoolTaskScheduler(); //bad
+        scheduler.setPoolSize(5);
+    }
+
+    void init() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(5);
+        this.scheduler = new ThreadPoolTaskScheduler(); //bad
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: this.field is assigned a new instance and configured</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+
+public class H {
+    private ThreadPoolTaskScheduler scheduler;
+
+    H() {
+        this.scheduler = new ThreadPoolTaskScheduler();
+        this.scheduler.setPoolSize(5);
+    }
+
+    void init(ThreadPoolTaskScheduler scheduler) {
+        this.scheduler = new ThreadPoolTaskScheduler();
+        this.scheduler.setPoolSize(5);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: pool size set with a method reference</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> size) {}
+
+    private ThreadPoolTaskScheduler good() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        apply(scheduler::setPoolSize);
+        return scheduler;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: method reference on another instance does not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> size) {}
+
+    private ThreadPoolTaskScheduler bad(ThreadPoolTaskScheduler other) {
+        apply(other::setPoolSize);
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        return scheduler;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: method reference in a called helper method</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    private void apply(Consumer<Integer> size) {}
+
+    private void configure(ThreadPoolTaskScheduler s) {
+        apply(s::setPoolSize);
+    }
+
+    private ThreadPoolTaskScheduler good() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        configure(scheduler);
+        return scheduler;
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>no violation: method reference on a field with this</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+
+    private void apply(Consumer<Integer> size) {}
+
+    void init() {
+        apply(this.scheduler::setPoolSize);
+    }
+}
+     ]]></code>
+    </test-code>
+    <test-code>
+        <description>violation: method reference to a same named method of another type in a called helper method does not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>14</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import java.util.function.Consumer;
+
+public class Foo {
+    static class Other { void setPoolSize(int i) {} }
+
+    private void apply(Consumer<Integer> size) {}
+
+    private void configure(Other o) {
+        apply(o::setPoolSize);
+    }
+
+    private void bad(Other o) {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler(); //bad
+        configure(o);
+    }
+}
+     ]]></code>
+    </test-code>
+</test-data>

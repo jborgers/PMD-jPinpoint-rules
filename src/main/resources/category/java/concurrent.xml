@@ -1890,4 +1890,206 @@ class RightUseOfGuardedBy {
                 ]]></example>
     </rule>
 
+    <rule name="SetPoolSizesForTaskExecutor"
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="java"
+          message="Configure the core and max pool size for the ThreadPoolTaskExecutor or its builder."
+          externalInfoUrl="${doc_root}/JavaCodePerformance.md#ia01">
+        <description>The org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor, or Spring Boot ThreadPoolTaskExecutorBuilder/TaskExecutorBuilder, pool sizes are not
+            configured in the method, constructor, initializer or, for fields, class where it is created,
+            or in a method of the same class that is called from there.
+            The sizes must be set on the created instance (or its builder chain), in the called method any receiver counts.
+            Problem: It has a default core pool size of 1, an unlimited max pool size and an unlimited queue, which are almost never appropriate:
+            effectively single threaded; and when only the queue capacity is limited, too many threads when the called service is slow or unavailable.
+            &#13;
+            Solution: Call setCorePoolSize and setMaxPoolSize (corePoolSize and maxPoolSize for the builders) with values based on measurements.
+            Note: the builder is immutable, the rule only checks that the sizes are called, not that the result is used.
+            TaskExecutorBuilder was removed in Spring Boot 3.4. Sizes set in other classes are not seen by this rule.
+            Limitation: a helper method called with another instance of the same type also counts as configuring this instance.
+            (jpinpoint-rules)
+        </description>
+        <priority>2</priority>
+        <properties>
+            <property name="tags" value="bad-practice,jpinpoint-rule,memory,performance,sustainability-low" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: Find creations of the executor, or of its Spring Boot builder, that have no (complete) pool size configuration.
+   Where the sizes may be set is limited to the created instance, to avoid crediting other instances.
+   Kept simple on purpose: it is only checked that the sizes are called, not that the result of the immutable builder is used. :)
+//ConstructorCall[pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor')
+        or pmd-java:typeIs('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder')
+        or pmd-java:typeIs('org.springframework.boot.task.TaskExecutorBuilder')]
+    [let $ctor := .,
+         (: the fluent chain around the constructor call, like new Builder().queueCapacity(1).corePoolSize(2): the method calls that have
+            the constructor call as receiver, not as (nested) argument. The last one of the chain is the outermost call. :)
+         $chain := ancestor::MethodCall[let $m := . return not($ctor/ancestor::ArgumentList[ancestor::MethodCall[. is $m]])],
+         $top := ($chain[1], .)[1],
+         (: scope: where the instance is created: the block of a local variable declaration, else the method, constructor or initializer, or the class for a field.
+            The block limits the calls to the ones where the variable is visible, so a sibling block with a same named local does not count. :)
+         $scope := ($top/parent::VariableDeclarator/parent::LocalVariableDeclaration/parent::Block, (ancestor::MethodDeclaration | ancestor::ConstructorDeclaration | ancestor::Initializer | ancestor::ClassBody)[last()])[1],
+         (: methods of the same class that are called from the scope, they may do the configuration, e.g. configure(executor).
+            Matched on name and number of arguments, so an uncalled overload does not count, and only for calls without receiver or on this,
+            so a same named method of another object does not count. :)
+         (: name/arity keys of the receiver-less calls in scope, computed once: matching methods against them keeps this linear in class size :)
+         $callKeys := $scope//MethodCall[not(*[1][not(self::ArgumentList or self::ThisExpression)])] ! concat(@MethodName, '/', count(ArgumentList/*)),
+         $helpers := ancestor::ClassBody[1]/MethodDeclaration[concat(@Name, '/', @Arity) = $callKeys],
+         (: name of the variable the instance, or its fluent chain, is assigned to: declaration, field or assignment, if any :)
+         $var := ($top/parent::VariableDeclarator/@Name, $top/parent::AssignmentExpression[*[2] is $top]/*[1][self::VariableAccess or self::FieldAccess]/@Name)[1],
+         (: assigned to this.field: a plain access of the same name in this method or constructor is a local or parameter, not the field :)
+         $thisTarget := exists($top/parent::AssignmentExpression[*[2] is $top]/*[1][self::FieldAccess]),
+         (: calls made on the created instance: the fluent chain around the constructor call, or calls on the variable, not when the variable only appears as argument.
+            For fields, skip same named locals or parameters (shadowing). :)
+         $own := ($chain | $scope//(MethodCall | MethodReference)[exists($var) and (let $m := . return exists(.//*[
+             (self::FieldAccess or (self::VariableAccess and not(($scope[self::ClassBody] or $thisTarget) and ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
+             and @Name = $var and not(ancestor::ArgumentList[ancestor::MethodCall[. is $m]])]))]),
+         (: calls on the instance plus all calls in called methods of the same class, in those any receiver counts :)
+         $all := ($own | $helpers//(MethodCall | MethodReference))
+     (: violation unless both sizes are set, checked on the method signature so same named methods of other types do not count.
+        matchesSig does not work on method references (executor::setCorePoolSize), those are checked on method name and type of the qualifier. :)
+     return not(($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setCorePoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#corePoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#corePoolSize(int)')]
+                | $all[self::MethodReference][(@MethodName = 'setCorePoolSize' and *[1][pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor')])
+                     or (@MethodName = 'corePoolSize' and *[1][pmd-java:typeIs('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder') or pmd-java:typeIs('org.springframework.boot.task.TaskExecutorBuilder')])])
+         and ($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor#setMaxPoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder#maxPoolSize(int)')
+                     or pmd-java:matchesSig('org.springframework.boot.task.TaskExecutorBuilder#maxPoolSize(int)')]
+                | $all[self::MethodReference][(@MethodName = 'setMaxPoolSize' and *[1][pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor')])
+                     or (@MethodName = 'maxPoolSize' and *[1][pmd-java:typeIs('org.springframework.boot.task.ThreadPoolTaskExecutorBuilder') or pmd-java:typeIs('org.springframework.boot.task.TaskExecutorBuilder')])]))]
+    ]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+private ThreadPoolTaskExecutor bad() {
+    ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor(); // bad
+    executor.setQueueCapacity(10);
+    executor.initialize();
+    return executor;
+}
+
+private ThreadPoolTaskExecutor good() {
+    ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+    executor.setCorePoolSize(10);
+    executor.setMaxPoolSize(20);
+    executor.setQueueCapacity(10);
+    executor.initialize();
+    return executor;
+}
+
+Object badBuilder() {
+    return new ThreadPoolTaskExecutorBuilder().queueCapacity(10).build(); // bad
+}
+
+Object goodBuilder() {
+    return new ThreadPoolTaskExecutorBuilder().corePoolSize(10).maxPoolSize(20).queueCapacity(10).build();
+}
+    ]]>
+        </example>
+    </rule>
+
+    <rule name="SetPoolSizeForTaskScheduler"
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="java"
+          message="Configure the pool size for the ThreadPoolTaskScheduler."
+          externalInfoUrl="${doc_root}/JavaCodePerformance.md#ia17">
+        <description>The org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler pool size is not configured.
+            Problem: The default pool size is 1, so scheduled tasks are executed serially and a slow task delays all others.
+            &#13;
+            Solution: Call setPoolSize with a value based on the number and duration of the scheduled tasks.
+            Limitation: a helper method called with another instance of the same type also counts as configuring this instance.
+            (jpinpoint-rules)
+        </description>
+        <priority>2</priority>
+        <properties>
+            <property name="tags" value="bad-practice,jpinpoint-rule,memory,performance,sustainability-low" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: Find creations of the type that have no (complete) pool size configuration. Where the sizes may be set is limited to the created instance, to avoid crediting other instances. :)
+//ConstructorCall[pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler')]
+    [(: scope: where the instance is created: the block of a local variable declaration, else the method, constructor or initializer, or the class for a field.
+        The block limits the calls to the ones where the variable is visible, so a sibling block with a same named local does not count. :)
+     let $scope := (parent::VariableDeclarator/parent::LocalVariableDeclaration/parent::Block, (ancestor::MethodDeclaration | ancestor::ConstructorDeclaration | ancestor::Initializer | ancestor::ClassBody)[last()])[1],
+         (: methods of the same class that are called from the scope, they may do the configuration, e.g. configure(executor).
+            Matched on name and number of arguments, so an uncalled overload does not count, and only for calls without receiver or on this,
+            so a same named method of another object does not count. :)
+         (: name/arity keys of the receiver-less calls in scope, computed once: matching methods against them keeps this linear in class size :)
+         $callKeys := $scope//MethodCall[not(*[1][not(self::ArgumentList or self::ThisExpression)])] ! concat(@MethodName, '/', count(ArgumentList/*)),
+         $helpers := ancestor::ClassBody[1]/MethodDeclaration[concat(@Name, '/', @Arity) = $callKeys],
+         (: name of the variable the instance is assigned to: declaration, field or assignment, if any :)
+         $var := (parent::VariableDeclarator/@Name, parent::AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess]/@Name)[1],
+         (: assigned to this.field: a plain access of the same name in this method or constructor is a local or parameter, not the field :)
+         $thisTarget := exists(parent::AssignmentExpression/*[1][self::FieldAccess]),
+         (: calls made on the created instance: a builder chain around the constructor call, or calls on the variable or on a chain
+            starting at the variable (b.corePoolSize(1).maxPoolSize(2)), not when the variable only appears as argument.
+            For fields, skip same named locals or parameters (shadowing). :)
+         $own := (ancestor::MethodCall | $scope//(MethodCall | MethodReference)[exists($var) and (let $m := . return exists(.//*[
+             (self::FieldAccess or (self::VariableAccess and not(($scope[self::ClassBody] or $thisTarget) and ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][(.//LocalVariableDeclaration//VariableId | .//FormalParameter/VariableId)/@Name = $var])))
+             and @Name = $var and not(ancestor::ArgumentList[ancestor::MethodCall[. is $m]])]))]),
+         (: calls of the instance plus all calls in called methods of the same class, in those any receiver counts :)
+         $all := ($own | $helpers//(MethodCall | MethodReference))
+     (: violation unless the pool size is set, checked on the method signature so a same named method of another type does not count :)
+     (: matchesSig does not work on method references (scheduler::setPoolSize), those are checked on method name and type of the qualifier :)
+     return not($all[pmd-java:matchesSig('org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler#setPoolSize(int)')]
+                | $all[self::MethodReference][@MethodName = 'setPoolSize' and *[1][pmd-java:typeIs('org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler')]])]
+    ]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+private ThreadPoolTaskScheduler bad() {
+    return new ThreadPoolTaskScheduler(); // bad
+}
+
+private ThreadPoolTaskScheduler good() {
+    ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+    scheduler.setPoolSize(5);
+    return scheduler;
+}
+    ]]>
+        </example>
+    </rule>
+
+    <rule name="AvoidAsyncWithDefaultExecutor"
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+          language="java"
+          message="Specify a dedicated, properly sized executor for @Async, for instance @Async(&quot;myPool&quot;)."
+          externalInfoUrl="${doc_root}/JavaCodePerformance.md#ia16">
+        <description>Spring @Async is used without specifying an executor.
+            Problem: The default executor is shared by all async methods and is not sized for the call;
+            a slow or unavailable remote service can eat up all its threads.
+            &#13;
+            Solution: Specify a dedicated, properly sized and monitored executor bean, e.g. @Async("myPool").
+            Note: also finds empty @Async() and an empty String constant of the same class as value.
+            (jpinpoint-rules)
+        </description>
+        <priority>3</priority>
+        <properties>
+            <property name="tags" value="bad-practice,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: @Async without executor name uses the default executor: no value member, as in @Async or @Async(), or an empty value, 
+   literal or via a String constant of the same class :)
+//Annotation[pmd-java:typeIs('org.springframework.scheduling.annotation.Async')]
+    [let $value := AnnotationMemberList/MemberValuePair[@Name='value']/*
+     return empty($value)
+         or $value[self::StringLiteral[@Empty=true()]
+             or (self::VariableAccess and (let $n := @Name return ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $n]/StringLiteral[@Empty=true()]))]]
+    ]]>
+                </value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+@Async // bad
+public void bad() {}
+
+@Async("myPool") // good
+public void good() {}
+    ]]>
+        </example>
+    </rule>
+
 </ruleset>
