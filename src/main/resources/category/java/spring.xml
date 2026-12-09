@@ -764,7 +764,7 @@ public class CacheKeyGenerator implements KeyGenerator { // bad, unclear name
       (: Transactional methods with settings like REQUIRES_NEW: ignored by the self-invocation, always reported :)
       $txSettings := ClassBody/MethodDeclaration[
           (pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional'))
-          and ModifierList/Annotation[pmd-java:typeIs('org.springframework.transaction.annotation.Transactional') or pmd-java:typeIs('jakarta.transaction.Transactional')]/AnnotationMemberList
+          and ModifierList/Annotation[pmd-java:typeIs('org.springframework.transaction.annotation.Transactional') or pmd-java:typeIs('jakarta.transaction.Transactional')]/AnnotationMemberList[*]
         ] ! concat(@Name, '/', @Arity, if (FormalParameters/FormalParameter[@Varargs = true()]) then '+' else '')
   return $cls//MethodCall[
     (: the nearest type: calls in a nested class, enum, record or anonymous class are not reported :)
@@ -780,7 +780,8 @@ public class CacheKeyGenerator implements KeyGenerator { // bad, unclear name
          or ($keys = $txPlain
              (: transactional already: by the calling method or its class, but not from a constructor or initializer, those do not open a transaction :)
              and not(let $m := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1][self::MethodDeclaration]
-                     return exists($m) and exists(($m | $cls)[pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional')]))))
+                     return exists($m) and not($m[pmd-java:hasAnnotation('jakarta.annotation.PostConstruct') or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
+                     and exists(($m | $cls)[pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional')]))))
   ]
 )
 ]]></value>

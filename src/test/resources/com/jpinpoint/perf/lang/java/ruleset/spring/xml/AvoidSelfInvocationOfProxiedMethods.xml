@@ -619,4 +619,75 @@ class Foo {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>empty parentheses: @Transactional() has no settings, a value or attribute is a setting</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>9,13</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class Foo {
+    @Transactional
+    void a() {
+        empty();
+        manager(); // bad
+    }
+
+    void b() {
+        empty(); // bad
+    }
+
+    @Transactional()
+    void empty() {}
+
+    @Transactional("txManager")
+    void manager() {}
+}
+
+@Service
+@Transactional
+class Bar {
+    void a() {
+        empty();
+    }
+
+    @Transactional()
+    void empty() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>a PostConstruct method has no transaction yet: its calls are reported also in a transactional class or method</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,16</expected-linenumbers>
+        <code><![CDATA[
+import jakarta.annotation.PostConstruct;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+class Foo {
+    @PostConstruct
+    void init() {
+        plain(); // bad
+    }
+
+    @Transactional
+    @javax.annotation.PostConstruct
+    void init2() {
+        plain(); // bad
+    }
+
+    void a() {
+        plain();
+    }
+
+    @Transactional
+    void plain() {}
+}
+        ]]></code>
+    </test-code>
 </test-data>
