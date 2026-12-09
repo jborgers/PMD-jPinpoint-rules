@@ -506,4 +506,117 @@ class Foo {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>variable arity: a call with no, one or more arguments to a varargs method is a call to it</description>
+        <expected-problems>5</expected-problems>
+        <expected-linenumbers>7,8,9,10,11</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    void a() {
+        send(); // bad
+        send("x"); // bad
+        send("a", "b"); // bad
+        first("a"); // bad
+        first("a", "b"); // bad
+    }
+
+    @Async void send(String... values) {}
+    @Async void first(String head, String... tail) {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>variable arity: transactional varargs methods, plain from a transactional caller and with settings</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>10,11,15,16</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class Foo {
+    @Transactional
+    void a() {
+        plain();
+        plain("a", "b");
+        settings(); // bad
+        settings("a", "b"); // bad
+    }
+
+    void notTransactional() {
+        plain(); // bad
+        plain("a", "b"); // bad
+    }
+
+    @Transactional void plain(String... values) {}
+    @Transactional(readOnly = true) void settings(String... values) {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>variable arity: fewer arguments than the fixed parameters is no call to the varargs method</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    void a() {
+        first();
+    }
+
+    @Async void first(String head, String... tail) {}
+    void first() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>known limitation: a caller without a transaction (NOT_SUPPORTED, NEVER) is treated as transactional, so the call is not reported</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class Foo {
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void notSupported() {
+        plain(); // missed: runs without a transaction
+    }
+
+    @Transactional(propagation = Propagation.NEVER)
+    void never() {
+        plain(); // missed
+    }
+
+    @Transactional
+    void plain() {}
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>known limitation: a lambda that runs after the transactional method ended is treated as running in the transaction, so the call is not reported</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class Foo {
+    @Transactional
+    Runnable task() {
+        return () -> plain(); // missed: runs later, outside the transaction
+    }
+
+    @Transactional
+    void plain() {}
+}
+        ]]></code>
+    </test-code>
 </test-data>

@@ -756,25 +756,28 @@ public class CacheKeyGenerator implements KeyGenerator { // bad, unclear name
           or pmd-java:hasAnnotation('io.github.resilience4j.timelimiter.annotation.TimeLimiter')
           or pmd-java:hasAnnotation('io.micrometer.core.annotation.Timed')
           or pmd-java:hasAnnotation('io.micrometer.observation.annotation.Observed')
-        ] ! concat(@Name, '/', @Arity),
+        ] ! concat(@Name, '/', @Arity, if (FormalParameters/FormalParameter[@Varargs = true()]) then '+' else ''),
       (: Transactional methods: no problem when the caller is transactional already, also by its class, unless the method has settings :)
       $txPlain := ClassBody/MethodDeclaration[
           pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional')
-        ] ! concat(@Name, '/', @Arity),
+        ] ! concat(@Name, '/', @Arity, if (FormalParameters/FormalParameter[@Varargs = true()]) then '+' else ''),
       (: Transactional methods with settings like REQUIRES_NEW: ignored by the self-invocation, always reported :)
       $txSettings := ClassBody/MethodDeclaration[
           (pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional'))
           and ModifierList/Annotation[pmd-java:typeIs('org.springframework.transaction.annotation.Transactional') or pmd-java:typeIs('jakarta.transaction.Transactional')]/AnnotationMemberList
-        ] ! concat(@Name, '/', @Arity)
+        ] ! concat(@Name, '/', @Arity, if (FormalParameters/FormalParameter[@Varargs = true()]) then '+' else '')
   return $cls//MethodCall[
     (: the nearest type: calls in a nested class, enum, record or anonymous class are not reported :)
     ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration or self::AnonymousClassDeclaration][1] is $cls
     and not(*[1][not(self::ArgumentList or self::ThisExpression)])
     (: a qualified this must name the bean itself, not an outer class :)
     and not(ThisExpression/ClassType[@SimpleName != $cls/@SimpleName])
-    and (let $key := concat(@MethodName, '/', count(ArgumentList/*)) return
-         $key = ($proxied, $txSettings)
-         or ($key = $txPlain
+    (: keys of the call: name/number of arguments, and for a varargs method (key name/number of parameters+) every number of parameters up to arguments + 1 :)
+    and (let $name := @MethodName,
+             $argc := count(ArgumentList/*),
+             $keys := (concat($name, '/', $argc), (1 to $argc + 1) ! concat($name, '/', ., '+')) return
+         $keys = ($proxied, $txSettings)
+         or ($keys = $txPlain
              (: transactional already: by the calling method or its class, but not from a constructor or initializer, those do not open a transaction :)
              and not(let $m := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1][self::MethodDeclaration]
                      return exists($m) and exists(($m | $cls)[pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional')]))))
