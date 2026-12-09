@@ -7361,13 +7361,17 @@ public ModelAndView initialOverviewRender(RenderRequest request, String viewName
           and ModifierList/Annotation[pmd-java:typeIs('org.springframework.transaction.annotation.Transactional') or pmd-java:typeIs('jakarta.transaction.Transactional')]/AnnotationMemberList
         ] ! concat(@Name, '/', @Arity)
   return $cls//MethodCall[
-    (: the nearest class: calls in a nested class that is not a bean are not reported :)
-    ancestor::ClassDeclaration[1] is $cls
+    (: the nearest type: calls in a nested class, enum, record or anonymous class are not reported :)
+    ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration or self::AnonymousClassDeclaration][1] is $cls
     and not(*[1][not(self::ArgumentList or self::ThisExpression)])
+    (: a qualified this must name the bean itself, not an outer class :)
+    and not(ThisExpression/ClassType[@SimpleName != $cls/@SimpleName])
     and (let $key := concat(@MethodName, '/', count(ArgumentList/*)) return
          $key = ($proxied, $txSettings)
          or ($key = $txPlain
-             and not(exists((ancestor::MethodDeclaration[1] | $cls)[pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional')]))))
+             (: transactional already: by the calling method or its class, but not from a constructor or initializer, those do not open a transaction :)
+             and not(let $m := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1][self::MethodDeclaration]
+                     return exists($m) and exists(($m | $cls)[pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional')]))))
   ]
 )
 ]]></value>

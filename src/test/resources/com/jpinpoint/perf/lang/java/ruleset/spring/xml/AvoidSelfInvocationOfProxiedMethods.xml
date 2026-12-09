@@ -420,4 +420,90 @@ class Foo {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>no violation: calls within a nested enum, record or anonymous class are not calls to a method of the bean</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+class Foo {
+    @Async void run() {}
+
+    enum E {
+        A;
+        void x() { run(); }
+        void run() {}
+    }
+
+    record R(int a) {
+        void x() { run(); }
+        void run() {}
+    }
+
+    void y() {
+        new Object() {
+            void x() { run(); }
+            void run() {}
+        }.x();
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>qualified this: only this of the bean itself counts, not the this of an outer class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>17</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+class Outer {
+    void run() {}
+
+    @Service
+    class Inner {
+        @Async void run() {}
+
+        void a() {
+            Outer.this.run();
+        }
+
+        void b() {
+            Inner.this.run(); // bad
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>transactional class: a constructor or initializer does not open a transaction, so a call from there is reported</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>8,12</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+class Foo {
+    Foo() {
+        plain(); // bad
+    }
+
+    {
+        plain(); // bad
+    }
+
+    void a() {
+        plain();
+    }
+
+    @Transactional
+    void plain() {}
+}
+        ]]></code>
+    </test-code>
 </test-data>
