@@ -768,9 +768,11 @@ public class CacheKeyGenerator implements KeyGenerator { // bad, unclear name
           and ModifierList/Annotation[pmd-java:typeIs('org.springframework.transaction.annotation.Transactional') or pmd-java:typeIs('jakarta.transaction.Transactional') or pmd-java:typeIs('javax.transaction.Transactional')]/AnnotationMemberList[*]
         ] ! concat(@Name, '/', @Arity, if (FormalParameters/FormalParameter[@Varargs = true()]) then '+' else ''),
       (: maps for a constant time lookup per call: comparing with the sequences is linear per call, so quadratic in class size.
-         The Q{...} form is needed, the map: prefix is not bound in PMD. :)
-      $reported := Q{http://www.w3.org/2005/xpath-functions/map}merge(($proxied, $txSettings) ! Q{http://www.w3.org/2005/xpath-functions/map}entry(., true())),
-      $txPlainMap := Q{http://www.w3.org/2005/xpath-functions/map}merge($txPlain ! Q{http://www.w3.org/2005/xpath-functions/map}entry(., true()))
+         The map: prefix is not bound in PMD, so the functions are referenced by their full name, once. A map is called like a function: $map($key). :)
+      $merge := Q{http://www.w3.org/2005/xpath-functions/map}merge#1,
+      $entry := Q{http://www.w3.org/2005/xpath-functions/map}entry#2,
+      $reported := $merge(($proxied, $txSettings) ! $entry(., true())),
+      $txPlainMap := $merge($txPlain ! $entry(., true()))
   return $cls//MethodCall[
     (: the nearest type: calls in a nested class, enum, record or anonymous class are not reported :)
     ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration or self::AnonymousClassDeclaration][1] is $cls
@@ -781,8 +783,8 @@ public class CacheKeyGenerator implements KeyGenerator { // bad, unclear name
     and (let $name := @MethodName,
              $argc := count(ArgumentList/*),
              $keys := (concat($name, '/', $argc), (1 to $argc + 1) ! concat($name, '/', ., '+')) return
-         (some $k in $keys satisfies Q{http://www.w3.org/2005/xpath-functions/map}contains($reported, $k))
-         or ((some $k in $keys satisfies Q{http://www.w3.org/2005/xpath-functions/map}contains($txPlainMap, $k))
+         (some $k in $keys satisfies $reported($k))
+         or ((some $k in $keys satisfies $txPlainMap($k))
              (: transactional already: by the calling method or its class, but not from a constructor or initializer, those do not open a transaction :)
              and not(let $m := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1][self::MethodDeclaration]
                      return exists($m) and not($m[pmd-java:hasAnnotation('jakarta.annotation.PostConstruct') or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
