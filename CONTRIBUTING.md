@@ -85,6 +85,23 @@ For Kotlin: use the paths that contain `/kotlin/` instead of `/java/`.
 Depending on what you want to add you may find it is sufficient to change one or more existing files.
 Or to add only a test class and unit test XML file.
 
+### Tags
+
+Every rule has a `tags` property (not `tag`) with a comma separated, alphabetically sorted classification, for example:
+
+```xml
+<property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
+```
+
+- A Kotlin rule has the same tags as the Java rule with the same name.
+- A rule tagged `performance`, `memory`, `cpu` or `io` also gets one sustainability tag, which PMD IntelliJ 2.2.0+ uses for the sustainability score:
+  - `sustainability-high`: much waste per call or per request, like recreating an expensive object (`AvoidRecreatingHttpClient`, `AvoidRecreatingMessageDigests`) or unbuffered I/O.
+  - `sustainability-medium`: clear waste of CPU, memory or I/O in a frequently executed path, like recompiling a pattern or leaking pooled connections.
+  - `sustainability-low`: waste that depends on size or configuration, like default pool sizes or O(n) lookups.
+- The criterion is resource use (CPU, memory, I/O, energy). A rule about availability, resilience (timeouts), manageability or correctness gets no sustainability tag, even when it is tagged `performance`. Add it to `NO_SUSTAINABILITY_TAG` in `RuleTagsTest`, with the reason.
+
+`RuleTagsTest` checks these conventions over all category files.
+
 ### Conventions for XML unit test files
 
 Following are some conventions and recommendations on how to construct the unit test files:
