@@ -519,4 +519,42 @@ class ReqScopeAspect extends Base {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: a servlet Filter or HandlerInterceptor is shared, also without a stereotype annotation; a plain class is not</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>10,16,22</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Date;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+class Base {
+    protected Date date = new Date();
+}
+
+class JakartaFilter extends Base implements jakarta.servlet.Filter {
+    void mutate() {
+        date.setTime(100); // bad
+    }
+}
+
+class JavaxFilter extends Base implements javax.servlet.Filter {
+    void mutate() {
+        date.setTime(100); // bad
+    }
+}
+
+class MyInterceptor extends Base implements HandlerInterceptor {
+    void mutate() {
+        date.setTime(100); // bad
+    }
+}
+
+class PlainClass extends Base {
+    void mutate() {
+        date.setTime(100);
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
