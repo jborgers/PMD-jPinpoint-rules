@@ -2145,6 +2145,7 @@ APIs like `Files.readAllBytes`, `Files.readAllLines`, `Files.readString`, `Input
 `ByteArrayOutputStream.toByteArray`, and `ResizableByteArrayOutputStream.toByteArray` all load entire content into heap memory. 
 This risks OutOfMemoryError, long GC pauses, and slow responses when processing large files.   
 **Note:** Not a problem for small files.
+**Note:** Loading once at startup is not reported, so e.g. a keystore, TLS or other configuration, or an image kept in a field: static initializers and static fields, `@PostConstruct` and `@Bean` methods, the constructor, instance initializers and instance fields of a singleton bean (`@Service`, `@Component`, `@Controller`, `@Repository`, `@RestController`, `@Configuration`), and a stream passed directly to `KeyStore.load` or `CertificateFactory.generateCertificate(s)`. A helper method that is called from there is still reported: suppress that with a comment (e.g. `// only small files: max 1 kB`). Loading into a cache (`computeIfAbsent`, `@Cacheable`) is still reported, a cache without a bound can still grow too large. `ByteArrayOutputStream.toByteArray` and `ByteArrayInputStream` are reported by shape, also when the data is not from a file.  
 
 In the next example, there are two large byte arrays in memory: one in baos and the other is the returned byte array since a copy is made in toByteArray().
 

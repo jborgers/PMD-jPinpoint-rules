@@ -494,6 +494,9 @@ class IterationsBetter {
             Solution: Use streaming APIs end-to-end, do not buffer whole files in memory.
             Note: Not a problem for small files. In that case use e.g.:
             @SuppressWarnings("PMD.AvoidLoadingAllFromFile") // only small files: max 1 kB.
+            Not reported, because it is loaded once: static initializers and static fields, @PostConstruct and @Bean methods, the constructor,
+            instance initializers and instance fields of a singleton bean (@Service, @Component, @Controller, @Repository, @RestController, @Configuration),
+            and a stream passed directly to KeyStore.load or CertificateFactory.generateCertificate(s). A helper method called from there is still reported.
             (jpinpoint-rules)
         </description>
         <priority>2</priority>
@@ -501,6 +504,7 @@ class IterationsBetter {
             <property name="tags" value="jpinpoint-rule,memory,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
+(
 //MethodCall[
     (TypeExpression[pmd-java:typeIs('java.nio.file.Files')] and @MethodName=('readAllBytes', 'readAllLines', 'readString'))
     or pmd-java:matchesSig('java.io.InputStream#readAllBytes()')
@@ -510,6 +514,27 @@ class IterationsBetter {
 ]
 |
 //ConstructorCall[pmd-java:typeIs('java.io.ByteArrayInputStream')]
+)
+(: Loading once is not a problem: static initializers and static fields, PostConstruct and Bean methods, and the constructor, instance initializers
+   and instance fields of a singleton bean. A helper method that is called from there is still reported, suppress that with a comment. :)
+[not(
+    ancestor::Initializer[@Static = true()]
+    or ancestor::FieldDeclaration[pmd-java:modifiers() = 'static']
+    or ancestor::MethodDeclaration[pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')
+        or pmd-java:hasAnnotation('javax.annotation.PostConstruct')
+        or pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')]
+    or (ancestor::*[self::ConstructorDeclaration or self::Initializer or self::FieldDeclaration]
+        and ancestor::ClassDeclaration[1][pmd-java:hasAnnotation('org.springframework.stereotype.Service')
+            or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+            or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
+            or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
+            or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
+            or pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')])
+    (: keystores and certificates are loaded once :)
+    or ancestor::MethodCall[pmd-java:matchesSig('java.security.KeyStore#load(_*)')
+        or pmd-java:matchesSig('java.security.cert.CertificateFactory#generateCertificate(_*)')
+        or pmd-java:matchesSig('java.security.cert.CertificateFactory#generateCertificates(_*)')]
+)]
     ]]></value>
             </property>
         </properties>
