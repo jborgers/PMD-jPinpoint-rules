@@ -295,4 +295,35 @@ public class NonComparatorClass {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>No violation: static final Comparator initialized in a static initializer block; violation in an instance initializer and in a non-final static field assignment</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>18,22</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Comparator;
+
+public class StaticBlock {
+    static class Person { String getName() { return ""; } int getAge() { return 0; } }
+
+    private static final Comparator<Person> COMPARATOR;
+    private static final Comparator<Person> OTHER;
+
+    static {
+        COMPARATOR = Comparator.comparing(Person::getName).thenComparing(Person::getAge);
+        OTHER = Comparator.comparingInt(Person::getAge).reversed();
+    }
+
+    private Comparator<Person> instanceComparator;
+    private static Comparator<Person> staticNonFinal;
+
+    {
+        instanceComparator = Comparator.comparing(Person::getName); // bad
+    }
+
+    static void init() {
+        staticNonFinal = Comparator.comparing(Person::getName); // bad
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>
