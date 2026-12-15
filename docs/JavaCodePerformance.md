@@ -3402,6 +3402,7 @@ builder.append("ExceptionType: ").append(ex.getClass().getName()).append(", ");
 ```
 
 **Rule name:** AvoidConcatInAppend
+**Note:** Every concatenation that is not a compile time constant is reported, also with a method call or a qualified field, like `builder.append("a" + getName())`. Only the argument of the append call itself is checked. A concatenation in the arguments of another call inside the append argument, like `builder.append(format(a + b))`, or in a lambda there, is not reported: it can not be replaced by an extra append. A concatenation of compile time constants is not reported either, also when the constants are from another class, imported or inherited: the compiler evaluates it.  
 
 #### ISU05
 

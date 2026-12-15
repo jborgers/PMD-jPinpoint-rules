@@ -109,4 +109,148 @@ class Foo {
 }
             ]]></code>
     </test-code>
+    <test-code>
+        <description>No violation: the concatenation is an argument of another method call, not of the append itself</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.List;
+
+class Nested {
+    private static final String SPACES = "    ";
+
+    static String delimited(List<String> values, String delimiter) {
+        return String.join(delimiter, values);
+    }
+
+    String a(List<String> values, StringBuilder text, String x) {
+        text.append(SPACES).append(delimited(values, "\n" + SPACES));
+        text.append(delimited(values, "\n" + x));
+        text.append(String.format("%s", "a" + x));
+        return text.toString();
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>Violation: a nested append has its own concatenation, the outer call does not count</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class NestedAppend {
+    String a(StringBuilder outer, StringBuilder inner, String x) {
+        outer.append(inner.append("a" + x).toString()); // bad
+        return outer.toString();
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>No violation: a concatenation of constants of other classes, inherited and interface constants is a compile time constant</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class Consts {
+    static final String SPACES = "    ";
+    static final String NAME = "n" + 1;
+}
+
+class Base {
+    protected static final String INDENT = "  ";
+}
+
+interface Cfg {
+    String TAB = "\t";
+}
+
+class Constants extends Base implements Cfg {
+    private final String instanceFinal = "i";
+
+    String a(StringBuilder sb) {
+        sb.append("x" + Consts.SPACES);
+        sb.append("x" + Consts.NAME);
+        sb.append("x" + INDENT);
+        sb.append("x" + TAB);
+        sb.append("x" + instanceFinal);
+        sb.append("\n" + Consts.SPACES + INDENT);
+        return sb.toString();
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>Violation: a variable that is not a constant, in a class that also has constants</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,11</expected-linenumbers>
+        <code><![CDATA[
+class Consts {
+    static final String SPACES = "    ";
+    static String mutable = "m";
+}
+
+class Mixed {
+    private String nonFinal = "n";
+
+    String a(StringBuilder sb, String x) {
+        sb.append("x" + nonFinal); // bad
+        sb.append(Consts.SPACES + x); // bad
+        sb.append("x" + Consts.SPACES);
+        return sb.toString();
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>No violation: a concatenation deeper in the arguments of nested method calls or in a lambda, inside the append argument</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.List;
+import java.util.stream.Collectors;
+
+class Deep {
+    static String wrap(String s) { return s; }
+    static String join(String a, String b) { return a + b; }
+
+    String a(StringBuilder sb, String x, List<String> values) {
+        sb.append(wrap(join("a", "b" + x)));
+        sb.append(wrap(wrap(wrap("a" + x))));
+        sb.append(values.stream().map(v -> "item " + v).collect(Collectors.joining(",")));
+        sb.append(new String("a" + x));
+        return sb.toString();
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>Violation: a concatenation that is not a compile time constant, also without a simple variable: method call, qualified field, array element, conditional</description>
+        <expected-problems>9</expected-problems>
+        <expected-linenumbers>15,16,17,18,19,20,21,22,23</expected-linenumbers>
+        <code><![CDATA[
+import java.util.List;
+
+class Consts {
+    static final String SPACES = "    ";
+    static String mutable = "m";
+}
+
+class Runtime {
+    private String nonFinal = "n";
+
+    String name() { return "name"; }
+
+    String a(StringBuilder sb, Runtime other, String[] arr, boolean flag, List<String> list) {
+        final String computed = other.name();
+        sb.append("a" + name()); // bad
+        sb.append("a" + other.name()); // bad
+        sb.append("x" + Consts.mutable); // bad
+        sb.append(this.nonFinal + "x"); // bad
+        sb.append("a" + arr[0]); // bad
+        sb.append("a" + (flag ? "x" : "y")); // bad
+        sb.append("n=" + list.size()); // bad
+        sb.append("a" + computed); // bad
+        sb.append("a" + Consts.SPACES + name()); // bad
+        sb.append("a" + Consts.SPACES);
+        return sb.toString();
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>
