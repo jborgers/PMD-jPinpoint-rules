@@ -494,4 +494,168 @@ public final class MdcLoggerUtil {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Remove or clear in a helper method called from a finally: put in the try block itself</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class HelperFromFinally {
+    void run() {
+        try {
+            MDC.put("a", "v");
+            MDC.put("b", "v"); // bad
+        } finally {
+            cleanup();
+        }
+    }
+    private void cleanup() {
+        MDC.remove("a");
+    }
+}
+
+class HelperClearFromFinally {
+    void run() {
+        try {
+            MDC.put("a", "v");
+        } finally {
+            cleanupAll();
+        }
+    }
+    private void cleanupAll() {
+        MDC.clear();
+    }
+}
+        ]]></code>
+    </test-code>
+
+        <test-code>
+        <description>Interceptor callbacks afterCompletion and postHandle: remove of the key or clear in a finally</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class RemoveInCallback {
+    public boolean preHandle(Object request) {
+        MDC.put("a", "v");
+        MDC.put("b", "v"); // bad
+        return true;
+    }
+    public void afterCompletion(Object request) {
+        try {
+            log();
+        } finally {
+            MDC.remove("a");
+        }
+    }
+    private void log() {
+    }
+}
+
+class ClearInCallback {
+    public boolean preHandle(Object request) {
+        MDC.put("a", "v");
+        return true;
+    }
+    public void postHandle(Object request) {
+        try {
+            log();
+        } finally {
+            MDC.clear();
+        }
+    }
+    private void log() {
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: the put method itself removes the key but not in a finally, that is not a pair</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,16,23</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class SameMethod {
+    public void both() {
+        MDC.put("a", "v"); // bad
+        work();
+        MDC.remove("a");
+    }
+
+    private void work() {
+    }
+}
+
+class SameMethodParam {
+    public void store(String key, String v) {
+        MDC.put(key, v); // bad
+        MDC.remove("other");
+    }
+}
+
+class SameMethodClear {
+    public void bothClear() {
+        MDC.put("b", "v"); // bad
+        work();
+        MDC.clear();
+    }
+
+    private void work() {
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: a private method with a put that is never called, and one called only from a try without finally</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>5,17</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class Unused {
+    private void neverCalled() {
+        MDC.put("a", "v"); // bad
+    }
+
+    void run() {
+        try {
+            tryOnly();
+        } catch (RuntimeException e) {
+            throw e;
+        }
+    }
+
+    private void tryOnly() {
+        MDC.put("b", "v"); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: the clear is in another class: a nested class does not pair with the outer class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class Outer {
+    public static void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    static class Nested {
+        public static void clear() {
+            MDC.clear();
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
