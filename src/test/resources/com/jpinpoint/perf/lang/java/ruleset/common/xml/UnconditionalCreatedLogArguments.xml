@@ -483,4 +483,126 @@ class Issue569_Inner {
 }
 ]]></code>
     </test-code>
+    <test-code>
+        <description>No violation: a variable with a literal or compile time constant initializer creates nothing expensive</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.Logger;
+
+class Constants {
+    private static final String NAME = "name";
+    private Logger log;
+
+    void a(String s) {
+        int n = 0;
+        String t = "x";
+        boolean b = true;
+        char c = 'c';
+        String u = NAME + "suffix";
+        String nothing = null;
+        log.info("A {}: {} {} {} {} {} {}", n++, t, b, c, u, nothing, s);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: a variable with a non constant initializer is still reported next to variables with literals</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>9,14</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.Logger;
+
+class Mixed {
+    private Logger log;
+
+    void a(Object o) {
+        int n = 0;
+        String t = o.toString();
+        log.info("A {} {}", n, t); // bad
+    }
+
+    void b(String x) {
+        String t = "x" + x;
+        log.info("B {}", t); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: an initializer with a side effect can not be moved into an if: next, poll, pop, nextElement, atomic increments, ++</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.Logger;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+class SideEffects {
+    private Logger log;
+    private int n;
+
+    void a(Enumeration<String> e, Iterator<String> it, Queue<String> q, Deque<String> d) {
+        while (e.hasMoreElements()) {
+            String alias = e.nextElement();
+            log.info("House alias {}: {}", n++, alias);
+        }
+        String next = it.next();
+        String polled = q.poll();
+        String popped = d.pop();
+        log.info("B {} {} {}", next, polled, popped);
+    }
+
+    void b(AtomicInteger i, AtomicLong l) {
+        int v = i.incrementAndGet();
+        long w = l.getAndAdd(2);
+        int x = n++;
+        int y = --n;
+        String chained = ("" + i.getAndIncrement()).trim();
+        log.info("C {} {} {} {} {}", v, w, x, y, chained);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: a method on the same types that has no side effect is still reported</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>10,15,20,29</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.Logger;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+class NoSideEffects {
+    private Logger log;
+
+    void a(Iterator<String> it, Queue<String> q, AtomicInteger i) {
+        String s = q.toString();
+        log.info("A {}", s); // bad
+    }
+
+    void b(AtomicInteger i) {
+        String s = i.toString();
+        log.info("B {}", s); // bad
+    }
+
+    void c(List<String> list) {
+        String s = list.toString();
+        log.info("C {}", s); // bad
+    }
+
+    static class Total {
+        int addAndGet(int v) { return v; }
+    }
+
+    void d(Total total) {
+        int v = total.addAndGet(1);
+        log.info("D {}", v); // bad, only the atomic types have a side effect
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
