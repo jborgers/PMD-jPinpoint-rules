@@ -740,11 +740,9 @@ public class Foo {
       $combine := map{'duplicates': 'combine'},
       $keyOf := function($call) { $call/ArgumentList/*[1]/string((@Name, @LiteralText)[1]) },
       $keySet := function($calls) { $merge(for $c in $calls return $entry($keyOf($c), true())) },
-      $nameSet := function($names) { $merge(for $n in distinct-values($names) return $entry($n, true())) },
-      $allRemoves := .//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')
-          or (@MethodName='remove' and TypeExpression/ClassType[pmd-java:typeIs('org.slf4j.MDC')])],
-      $allClears := .//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')
-          or (@MethodName='clear' and TypeExpression/ClassType[pmd-java:typeIs('org.slf4j.MDC')])],
+      $nameSet := function($names) { $merge(for $n in $names return $entry($n, true())) },
+      $allRemoves := .//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')],
+      $allClears := .//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')],
       (: methods called from a finally block: their removes and clears count, also Issue #653 :)
       $finallyNames := $nameSet(.//TryStatement//FinallyClause//MethodCall/@MethodName/string(.)),
       $inFinallyMethod := function($calls) { $calls[ancestor::MethodDeclaration[exists($finallyNames(string(@Name)))]] },
@@ -784,8 +782,8 @@ public class Foo {
     or (self::VariableAccess[@Name = $put/FormalParameters/FormalParameter/VariableId/@Name]
         and exists($pairRemoveMethods[parent::* is $cls][not(. is $put)]))
     (: Issue 473, a put in a method only called from a try block with a remove of that key, or a clear :)
-    (: a put of a key not in a try statement nor with a doFinally :)
-    or not(ancestor::TryStatement) and not(.//MethodCall[@MethodName='doFinally'])
+    (: a put of a key not in a try statement :)
+    or not(ancestor::TryStatement)
         (: if method is non-private -> violation :)
         and not ((ancestor::MethodDeclaration/@Visibility!='private'
             (: or in a method called from a non-try scope -> violation:)

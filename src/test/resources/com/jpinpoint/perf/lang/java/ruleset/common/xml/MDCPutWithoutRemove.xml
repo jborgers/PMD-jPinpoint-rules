@@ -658,4 +658,69 @@ class Outer {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Violation: a remove or clear in a private method does not pair with a put, the caller can not call it</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,17</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class PrivateRemove {
+    private static final String KEY = "a";
+
+    public static void put(String v) {
+        MDC.put(KEY, v); // bad
+    }
+
+    private static void remove() {
+        MDC.remove(KEY);
+    }
+}
+
+class PrivateClear {
+    public static void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    private static void clear() {
+        MDC.clear();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: a remove in a finally is not a pair, and only a string literal or a variable as key is checked</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>13</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class FinallyRemove {
+    public void other() {
+        try {
+            work();
+        } finally {
+            MDC.remove("a");
+        }
+    }
+
+    public static void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    private static void work() {
+    }
+}
+
+class OtherKey {
+    static String key() { return "a"; }
+
+    public static void put(String v) {
+        MDC.put(key(), v); // not checked, only a literal or a variable
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
