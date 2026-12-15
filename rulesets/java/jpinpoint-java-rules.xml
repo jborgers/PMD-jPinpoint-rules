@@ -2050,6 +2050,15 @@ or ancestor::ClassBody//MethodDeclaration[
      ]
 or @Image=ancestor::ClassBody//MethodDeclaration[@Name='afterCompletion' or @Name='postHandle']//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]/ArgumentList/*[1]/@Image
 or ancestor::ClassBody//MethodDeclaration[@Name='afterCompletion' or @Name='postHandle']//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')]
+(: Paired API: the put is half of a put/clear pair, the caller has to call the clear in a finally, which is not checked across classes.
+   Another non-private method of the class, without the clear in a finally, clears all, or removes the same key, or the key is a parameter of the method with the put (private helper) and there is such a remove or clear. :)
+or (let $put := ancestor::MethodDeclaration[1],
+        $key := (@Name, @LiteralText)[1],
+        $clearMethods := ancestor::ClassBody[1]/MethodDeclaration[@Visibility != 'private'][not(. is $put)]
+    return $clearMethods//MethodCall[not(ancestor::FinallyClause)][pmd-java:matchesSig('org.slf4j.MDC#clear()')]
+        or $clearMethods//MethodCall[not(ancestor::FinallyClause)][pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]/ArgumentList/*[1][(@Name, @LiteralText)[1] = $key]
+        or (self::VariableAccess[@Name = $put/FormalParameters/FormalParameter/VariableId/@Name]
+            and $clearMethods//MethodCall[not(ancestor::FinallyClause)][pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]))
 (: Issue 326, doFinally, not sure to accept :)
 (:or @Image=ancestor::MethodDeclaration//MethodCall[@MethodName='doFinally']//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]/ArgumentList/*[1]/@Image
 or ancestor::MethodDeclaration//MethodCall[@MethodName='doFinally']//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')]:)

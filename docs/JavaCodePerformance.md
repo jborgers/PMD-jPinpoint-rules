@@ -2063,6 +2063,7 @@ MDC.remove("UserId");
 **Solution:** Determine the MDC-value lifecycle and remove the MDC value in the proper place. Put the remove in a finally clause so it is also removed in case of exceptions.  
 **See also:** [Automating access to the MDC](http://logback.qos.ch/manual/mdc.html).   
 **Rule name:** MDCPutWithoutRemove.
+**Note:** A put method that is paired with a clear method in the same class, like `putUserContext(request)` and `clearUserContext()` in a utility class, is not reported: another non-private method removes the same key (or a key given as a parameter to a private helper like `storeInMdc(key, value)`), or calls `MDC.clear()`. The rule cannot check that callers in other classes call the clear method in a finally.  
 
 #### IL05
 

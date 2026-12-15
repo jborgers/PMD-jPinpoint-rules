@@ -331,4 +331,167 @@ class Issue653 {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>No violation: utility class with a put method and a non-private clear method that removes the same keys</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.MDC;
+
+public final class RequestLoggingContext {
+
+    private static final String MDC_USER_ID = "userId";
+    private static final String MDC_SESSION_ID = "sessionId";
+
+    private RequestLoggingContext() {
+    }
+
+    public static void putUserContext(HttpServletRequest request) {
+        MDC.put(MDC_SESSION_ID, request.getHeader("X-Session-Id"));
+        MDC.put(MDC_USER_ID, request.getHeader("X-User-Id"));
+        MDC.put("literalKey", "v");
+    }
+
+    public static void clearUserContext() {
+        MDC.remove(MDC_SESSION_ID);
+        MDC.remove(MDC_USER_ID);
+        MDC.remove("literalKey");
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: the clear method removes only other keys, a key that is not removed in the class is reported</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+public final class PartialContext {
+
+    private static final String KEY_A = "a";
+    private static final String KEY_B = "b";
+
+    public static void put(String v) {
+        MDC.put(KEY_A, v); // bad
+        MDC.put(KEY_B, v);
+    }
+
+    public static void clear() {
+        MDC.remove(KEY_B);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: a clear method with MDC.clear pairs all puts</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+public final class ClearAllContext {
+
+    public static void put(String v) {
+        MDC.put("a", v);
+    }
+
+    public static void clear() {
+        MDC.clear();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: private helper puts a key that is a parameter, a non-private method of the class clears</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+public final class HelperContext {
+
+    private static final String KEY_A = "a";
+    private static final String KEY_B = "b";
+
+    public static void putContext(String a, String b) {
+        storeInMdc(KEY_A, a);
+        storeInMdc(KEY_B, b);
+    }
+
+    public static void clearContext() {
+        MDC.remove(KEY_A);
+        MDC.remove(KEY_B);
+    }
+
+    private static void storeInMdc(String key, String value) {
+        MDC.put(key, value);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: remove only in a private method not called from a finally does not pair a put; key parameter without any clear in the class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>12</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+public final class NoClearContext {
+
+    private static final String KEY_A = "a";
+
+    public static void putContext(String a) {
+        storeInMdc(KEY_A, a);
+    }
+
+    private static void storeInMdc(String key, String value) {
+        MDC.put(key, value); // bad
+    }
+
+    private static void unusedRemove() {
+        MDC.remove(KEY_A);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: private helper with the key as one of several parameters and a conditional value, clear method declared first</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.MDC;
+
+public final class MdcLoggerUtil {
+
+    private static final String SESSION_HEADER = "X-Example-Session-Id";
+    private static final String TICKET_HEADER = "X-Example-Auth-Ticket";
+
+    private static final String MDC_SESSION_ID = "sessionId";
+    private static final String MDC_TICKET = "ticket";
+
+    private MdcLoggerUtil() {}
+
+    public static void clearMdcValues() {
+        MDC.remove(MDC_SESSION_ID);
+        MDC.remove(MDC_TICKET);
+    }
+
+    public static void addMdcValues(HttpServletRequest request) {
+        storeInMdc(MDC_SESSION_ID, SESSION_HEADER, request);
+        storeInMdc(MDC_TICKET, TICKET_HEADER, request);
+    }
+
+    private static void storeInMdc(
+            String key, String headerName, HttpServletRequest request) {
+        String value = request.getHeader(headerName);
+        MDC.put(key, value != null ? value : "");
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
