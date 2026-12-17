@@ -723,4 +723,215 @@ class OtherKey {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>a remove or clear in a local or anonymous class, or a lambda, belongs to that code and not to the enclosing public method: it does not pair with a put of the outer class</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>5,19,20,35</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class LocalCleanup {
+    public void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    public void build() {
+        class Local {
+            void cleanup() {
+                MDC.remove("a");
+            }
+        }
+    }
+}
+
+class AnonymousCleanup {
+    public void put(String v) {
+        MDC.put("a", v); // bad
+        MDC.put("b", v); // bad
+    }
+
+    public void build() {
+        Runnable r = new Runnable() {
+            public void run() {
+                MDC.remove("a");
+                MDC.clear();
+            }
+        };
+    }
+}
+
+class LambdaCleanup {
+    public void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    public void build() {
+        Runnable r = () -> MDC.remove("a");
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a public method of the class itself still pairs, also with a nested class that has its own put and clear pair, and a lambda elsewhere does not interfere</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class NestedPairs {
+    public void put(String v) {
+        MDC.put("a", v);
+        MDC.put("b", v);
+    }
+
+    public void clearAll() {
+        MDC.remove("a");
+    }
+
+    public void clearMore() {
+        MDC.clear();
+    }
+
+    public void build() {
+        Runnable r = () -> MDC.remove("b");
+    }
+
+    static class Nested {
+        public void put(String v) {
+            MDC.put("n", v);
+        }
+
+        public void clear() {
+            MDC.remove("n");
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a clear in a lambda, or a remove in an anonymous class or lambda, does not pair with a put of the key of a helper method either</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,15,29</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class LambdaClear {
+    public void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    public void build() {
+        Runnable r = () -> MDC.clear();
+    }
+}
+
+class AnonymousRemoveForParameterKey {
+    private void store(String key, String value) {
+        MDC.put(key, value); // bad
+    }
+
+    public void build() {
+        Runnable r = new Runnable() {
+            public void run() {
+                MDC.remove("a");
+            }
+        };
+    }
+}
+
+class LambdaRemoveForParameterKey {
+    private void store(String key, String value) {
+        MDC.put(key, value); // bad
+    }
+
+    public void build() {
+        Runnable r = () -> MDC.remove("a");
+    }
+}
+
+class PairedParameterKey {
+    private void store(String key, String value) {
+        MDC.put(key, value);
+    }
+
+    public void clear() {
+        MDC.remove("a");
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a method that puts is not the other half of a pair: a remove or clear in a method that also puts does not exempt, so handlers with put and clear in the same method are reported</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,11,22</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class Handler {
+    public void handleOrder(String user) {
+        MDC.put("user", user); // bad: leaks when doWork throws
+        doWork();
+        MDC.clear();
+    }
+
+    public void handlePayment(String user) {
+        MDC.put("user", user); // bad: same
+        doWork();
+        MDC.remove("user");
+    }
+
+    private void doWork() {
+    }
+}
+
+class HandlerWithLambda {
+    public void handle(String user) {
+        Runnable r = () -> MDC.put("lambda", user); // bad: a put in a lambda of the method
+        MDC.remove("lambda");
+    }
+
+    public void ok(String user) {
+        MDC.put("a", user); // paired with clear below, not reported
+    }
+
+    public void clear() {
+        MDC.remove("a");
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a helper that puts a key parameter is not paired with a remove or clear in a method that also puts</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>5,10,16,21</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class ParameterKey {
+    public void handle(String user) {
+        MDC.put("user", user); // bad
+        MDC.remove("user");
+    }
+
+    private void store(String key, String value) {
+        MDC.put(key, value); // bad: the only remove is in a method that also puts
+    }
+}
+
+class ParameterKeyWithClear {
+    public void handle(String user) {
+        MDC.put("user", user); // bad
+        MDC.clear();
+    }
+
+    private void store(String key, String value) {
+        MDC.put(key, value); // bad: the only clear is in a method that also puts
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

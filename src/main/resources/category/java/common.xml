@@ -756,12 +756,14 @@ public class Foo {
       $finallyClears := exists($allClears[ancestor::FinallyClause]),
       $calledFromNonTry := $nameSet(.//MethodDeclaration[not(.//TryStatement)]//MethodCall/@MethodName/string(.)),
       $calledFromTryFinally := $nameSet(.//TryStatement[.//FinallyClause]/Block//MethodCall/@MethodName/string(.)),
-      (: Paired API: non-private methods with a remove or clear outside a finally :)
+      (: Paired API: non-private methods with a remove or clear outside a finally. Only the nearest lambda or method counts: a remove in a local or anonymous class
+         or a lambda belongs to that code, not to the method around it.
+         A pair method only removes or clears: a method that also puts is a put without finally, not the other half of a pair. :)
       $pairRemovesByKey := $mergeCombine(for $r in $allRemoves[not(ancestor::FinallyClause)],
-              $m in $r/ancestor::MethodDeclaration[@Visibility != 'private']
+              $m in $r/ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][self::MethodDeclaration][@Visibility != 'private'][not(.//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')])]
           return $entry($keyOf($r), $m), $combine),
-      $pairRemoveMethods := $allRemoves[not(ancestor::FinallyClause)]/ancestor::MethodDeclaration[@Visibility != 'private'],
-      $pairClearMethods := $allClears[not(ancestor::FinallyClause)]/ancestor::MethodDeclaration[@Visibility != 'private']
+      $pairRemoveMethods := $allRemoves[not(ancestor::FinallyClause)]/ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][self::MethodDeclaration][@Visibility != 'private'][not(.//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')])],
+      $pairClearMethods := $allClears[not(ancestor::FinallyClause)]/ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][self::MethodDeclaration][@Visibility != 'private'][not(.//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')])]
   return .//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')]/ArgumentList/*[1][self::StringLiteral or self::VariableAccess]
 [let $key := string((@Name, @LiteralText)[1]),
      $put := ancestor::MethodDeclaration[1],
