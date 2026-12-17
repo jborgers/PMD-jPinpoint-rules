@@ -717,20 +717,17 @@ class ReqScopeAspect {
      ]]></code>
     </test-code>
     <test-code>
-        <description>violation: a servlet Filter or HandlerInterceptor is shared, also without a stereotype annotation; a plain class is not</description>
-        <expected-problems>4</expected-problems>
-        <expected-linenumbers>7,11,15,19</expected-linenumbers>
+        <description>violation: a jakarta Filter, a Spring filter or a HandlerInterceptor is shared, also without a stereotype annotation; a plain class is not</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>8,12,16</expected-linenumbers>
         <code><![CDATA[
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerInterceptor;
+import jakarta.servlet.Filter;
 
-class JakartaFilter implements jakarta.servlet.Filter {
-    private final List<String> services = new ArrayList<>(); // bad
-}
-
-class JavaxFilter implements javax.servlet.Filter {
+class JakartaFilter implements Filter {
     private final List<String> services = new ArrayList<>(); // bad
 }
 
@@ -744,6 +741,21 @@ class MySpringFilter extends OncePerRequestFilter {
 
 class PlainClass {
     private final List<String> services = new ArrayList<>();
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a javax servlet Filter is shared, also without a stereotype annotation</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import java.util.ArrayList;
+import java.util.List;
+import javax.servlet.Filter;
+
+class JavaxFilter implements Filter {
+    private final List<String> services = new ArrayList<>(); // bad
 }
         ]]></code>
     </test-code>
