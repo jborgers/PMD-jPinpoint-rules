@@ -605,4 +605,132 @@ class NoSideEffects {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Violation: a side effect in a lambda or anonymous class body runs later, not during the initialization: not an exemption</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>11,16,25</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Iterator;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import org.slf4j.Logger;
+
+class Deferred {
+    private Logger log;
+
+    void streamLambda(Iterator<String> it) {
+        String text = Stream.generate(() -> it.next()).toString();
+        log.info("{}", text); // bad
+    }
+
+    void lambda(Iterator<String> it) {
+        Supplier<String> supplier = () -> it.next();
+        log.info("{}", supplier); // bad
+    }
+
+    void anonymous(Iterator<String> it) {
+        Supplier<String> supplier = new Supplier<String>() {
+            public String get() {
+                return it.next();
+            }
+        };
+        log.info("{}", supplier); // bad
+    }
+
+    void direct(Iterator<String> it) {
+        String next = it.next();
+        log.info("{}", next);
+    }
+
+    void declaredInLambda(Iterator<String> it) {
+        Runnable r = () -> {
+            String next = it.next();
+            log.info("{}", next);
+        };
+    }
+
+    void lambdaAndDirect(Iterator<String> it) {
+        String both = Stream.generate(() -> "x").findFirst().orElse(it.next());
+        log.info("{}", both);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: atomic increments without an explicit receiver, in a subclass or with this; violation for an own method with the same name or another receiver</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>47,66</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import org.slf4j.Logger;
+
+class Counter extends AtomicInteger {
+    private Logger log;
+
+    void unqualified() {
+        int value = incrementAndGet();
+        int more = addAndGet(2);
+        log.info("{} {}", value, more);
+    }
+
+    void withThis() {
+        int value = this.decrementAndGet();
+        log.info("{}", value);
+    }
+}
+
+class LongCounter extends AtomicLong {
+    private Logger log;
+
+    void unqualified() {
+        long value = incrementAndGet();
+        log.info("{}", value);
+    }
+}
+
+class Anonymous {
+    private Logger log;
+
+    Object create() {
+        return new AtomicInteger() {
+            void count() {
+                int value = incrementAndGet();
+                log.info("{}", value);
+            }
+        };
+    }
+}
+
+class OtherReceiver extends AtomicInteger {
+    private Logger log;
+
+    void other(AtomicInteger other, Other o) {
+        int value = o.incrementAndGet();
+        log.info("{}", value); // bad: the receiver is not an atomic
+    }
+
+    static class Other {
+        int incrementAndGet() {
+            return 1;
+        }
+    }
+}
+
+class OwnMethod {
+    private Logger log;
+
+    int incrementAndGet() {
+        return 1;
+    }
+
+    void own() {
+        int value = incrementAndGet();
+        log.info("{}", value); // bad: not an atomic
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

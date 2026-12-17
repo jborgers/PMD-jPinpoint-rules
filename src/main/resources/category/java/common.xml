@@ -1005,7 +1005,7 @@ public void process(ConsumerRecord consRecord) {
           externalInfoUrl="${doc_root}/JavaCodePerformance.md#il06">
         <description>Problem: Creation of a log argument with a toString or other operation(s) may be expensive, while depending on the log level, the result may not be used.&#13;
             Solution: Create the log argument conditionally on the log level, within an if statement. For just 'obj.toString()', just pass 'obj' to the log method and leave it to SLF4J to call toString() only if needed.
-            Note: Variables with a literal or constant initializer are not reported. Initializers with a known side effect are not reported either: ++ and --, Iterator.next, Enumeration.nextElement, Queue.poll, Deque.pop and the Atomic(Integer|Long) increment and add methods. For other creation with side effects, it may be a false positive.
+            Note: Variables with a literal or constant initializer are not reported. Initializers with a known side effect are not reported either: ++ and --, Iterator.next, Enumeration.nextElement, Queue.poll, Deque.pop and the Atomic(Integer|Long) increment and add methods. Only what runs during the initialization counts, not the body of a lambda or anonymous class created there. For other creation with side effects, it may be a false positive.
         </description>
         <priority>2</priority>
         <properties>
@@ -1051,18 +1051,25 @@ public void process(ConsumerRecord consRecord) {
         and not(ancestor::WhileStatement or ancestor::ForStatement or ancestor::DoStatement))]
         (: nothing is created for a literal or compile time constant initializer :)
         [not(*[2][@CompileTimeConstant = true() or self::NullLiteral])]
-        (: an initializer with a side effect can not be moved into an if, it would change the behavior, e.g. next() of an iterator :)
-        [not(*[2]/descendant-or-self::*[
+        (: an initializer with a side effect can not be moved into an if, it would change the behavior, e.g. next() of an iterator.
+           Only what runs during the initialization counts: the body of a lambda or an anonymous class created there runs later. :)
+        [let $init := *[2] return not($init/descendant-or-self::*[
             (self::UnaryExpression and @Operator = ('++', '--'))
             or (self::MethodCall and (
                 pmd-java:matchesSig('java.util.Enumeration#nextElement()')
                 or pmd-java:matchesSig('java.util.Iterator#next()')
                 or pmd-java:matchesSig('java.util.Queue#poll()')
                 or pmd-java:matchesSig('java.util.Deque#pop()')
+                (: the atomic methods, on an explicit receiver, or unqualified in a subclass of the atomic :)
                 or (@MethodName = ('incrementAndGet', 'getAndIncrement', 'decrementAndGet', 'getAndDecrement', 'addAndGet', 'getAndAdd')
-                    and *[1][pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger') or pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')])
-            ))
-        ])]/VariableId/@Name]
+                    and (*[1][pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger') or pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')]
+                        or (*[1][self::ArgumentList]
+                            and ancestor::*[self::ClassDeclaration or self::AnonymousClassDeclaration][1][
+                                pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger') or pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')]))
+                ))
+            )
+        ][not(ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration][exists(ancestor-or-self::* intersect $init)])])
+        ]/VariableId/@Name]
      (: and it is not used in a return :)
      [not (@Name = ancestor::MethodDeclaration//VariableAccess[not(ancestor::MethodCall[@MethodName=('trace','debug','info')])]/@Name)]
      (: except if method name starts with 'log', and it is non-public, .. :)
