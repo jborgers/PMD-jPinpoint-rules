@@ -133,7 +133,7 @@ public enum Animal {
         <description>Problem: java.text.NumberFormat: DecimalFormat and ChoiceFormat are thread-unsafe.&#13;
             Solution: usual solution is to create a new local one when needed in a method.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -495,7 +495,7 @@ class IterationsBetter {
             Note: Not a problem for small files. In that case use e.g.:
             @SuppressWarnings("PMD.AvoidLoadingAllFromFile") // only small files: max 1 kB.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,memory,performance,sustainability-medium" type="String" description="classification"/>
@@ -1567,7 +1567,7 @@ class Foo {
           externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodeQuality.md#ieah03">
         <description>Problem: Equal objects may have different hashCodes and end-up in different buckets of a Map/Set. Strange things can happen like adding an object to a Set and not being able to find it back.
             Solution: When objects are equal, hashCode needs to be equal, too. Use the same fields in equals and hashCode and use identical conversions like toUpperCase() in both when needed. Don't use equalsIgnoreCase. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="correctness,jpinpoint-rule" type="String" description="classification"/>
@@ -3324,7 +3324,7 @@ public class FooGood {
             Solution: Specify a dedicated, properly sized and monitored executor bean, e.g. @Async("myPool").
             Note: also finds empty @Async() and an empty String constant of the same class as value.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>3</priority>
         <properties>
             <property name="tags" value="bad-practice,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
@@ -5159,7 +5159,7 @@ class Good1 {
             Solution: Call setPoolSize with a value based on the number and duration of the scheduled tasks.
             Limitation: a helper method called with another instance of the same type also counts as configuring this instance.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="bad-practice,jpinpoint-rule,memory,performance,sustainability-low" type="String" description="classification"/>
@@ -5228,7 +5228,7 @@ private ThreadPoolTaskScheduler good() {
             TaskExecutorBuilder was removed in Spring Boot 3.4. Sizes set in other classes are not seen by this rule.
             Limitation: a helper method called with another instance of the same type also counts as configuring this instance.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="bad-practice,jpinpoint-rule,memory,performance,sustainability-low" type="String" description="classification"/>
@@ -5503,7 +5503,7 @@ class SingletonGood {
             Default pool size and timeouts will be used, possibly resulting in very slow connection use.&#13;
             Solution: Provide your own supplier with explicit pool sizing and timeouts by a class implementing Supplier.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="confusing,jpinpoint-rule,performance,suspicious" type="String" description="classification"/>
@@ -5611,7 +5611,7 @@ class Good {
           externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#ibi11">
         <description>Problem: Hystrix is not actively maintained anymore.&#13;
             Solution: Netflix recommends to use open source alternatives like resilience4j. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>3</priority>
         <properties>
             <property name="tags" value="deprecated,jpinpoint-rule" type="String" description="classification"/>
@@ -5635,7 +5635,7 @@ class Good {
             constructor because it is replaced by the one provided to the setter. &#13;
             Solution: Don't use both on the same factory, provide the HttpClient only once to the factory.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="confusing,jpinpoint-rule" type="String" description="classification"/>
@@ -5685,7 +5685,7 @@ class Good {
             SAAJ, set the proper system properties to prevent the excessive class loading.
             Note: Axiom (2.0) is available again in Spring web services, since version 4.1.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,multi-threading,performance,sustainability-high" type="String" description="classification"/>
@@ -5727,7 +5727,7 @@ static {
             difficult to manage and tune these settings.&#13;
             Solution: use property files, e.g. yml, to define the values for these settings for each called service.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>3</priority>
         <properties>
             <property name="tags" value="bad-practice,jpinpoint-rule,performance" type="String" description="classification"/>
@@ -5789,7 +5789,7 @@ class AvoidHardcodedConnectionConfig {
             1. https://github.com/jborgers/http-client-monitor or
             2. micrometer and apache http client 4 and 5 metrics with spring boot actuator, help here.&#13;
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="confusing,jpinpoint-rule,suspicious" type="String" description="classification"/>
@@ -5861,7 +5861,7 @@ public class XMLConversion {
             Solution: Only call EventPublisher.onRetry (that is, add a consumer) in the same scope as the Retry instance
             lives. Note there is no way to unregister a consumer.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,memory,performance,sustainability-high" type="String" description="classification"/>
@@ -5914,7 +5914,7 @@ public class Foo {
             to create ObjectReaders and ObjectWriters from ObjectMapper and pass those around since they are immutable
             and
             therefore thread-safe. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -5983,7 +5983,7 @@ public class NewStyle {
             Also, when used like jaxMsgConverter.setObjectMapper(objectMapper) it is not considered a violation.
             And, when the class implements ContextResolver&lt;ObjectMapper&gt;.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>3</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,multi-threading" type="String" description="classification"/>
@@ -6023,7 +6023,7 @@ class GoodStyle {
         <description>Problem: For troubleshooting Reactor, Blockhound can be used. It needs proper stack traces which
             can be achieved by Hooks.onOperatorDebug(). This can have much CPU overhead. &#13;
             Solution: Remove Hooks.onOperatorDebug() when not debugging. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
@@ -6057,7 +6057,7 @@ public class Foo {
             in all requests for that connection.&#13;
             Solution: Create/build HttpClient with proper connection pooling and timeouts once, and then use it for
             requests. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
@@ -6100,7 +6100,7 @@ class Foo {
             Solution: Always specify in the constructor whether the route is secure (true) or not (false) to make it clear.
             Note: Covers Apache Http-Client 4 and 5.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="io,jpinpoint-rule,performance,pitfall" type="String" description="classification"/>
@@ -6143,7 +6143,7 @@ public class Foo {
             with the poorly performing DatatypeFactory.
             Solution: Add a converter for alternative date handling with Java 8+ java.time.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
@@ -6170,7 +6170,7 @@ public class Foo {
             &#13;
             Solution: Since the Axual Producer is thread-safe, it should be shared e.g. from a static field.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
@@ -6216,7 +6216,7 @@ public class AxualProducerBad {
         Problem: It buffers all incoming and outgoing streams fully in memory, which may result in unnecessary high memory usage.
         &#13;
         Solution: Avoid when possible; avoid multiple reads of the response body so buffering is not needed. You may however still need it for Content-Length since Spring 6.1 (jpinpoint-rules)
-    (jpinpoint-rules)</description>
+    </description>
     <priority>5</priority>
     <properties>
         <property name="tags" value="cpu,jpinpoint-rule,memory,performance,sustainability-high" type="String" description="classification"/>
@@ -6257,7 +6257,7 @@ public class Foo {
             latency.&#13;
             Solution: switch to a Feign client that supports HTTP connection pooling with mTLS, for instance Apache
             HttpClient 4 with disableConnectionState and proper connection pool size and timeouts. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
@@ -6304,7 +6304,7 @@ public class MyFeignClient {
             instances, from a static field. Pay attention
             to use thread-safe (custom) adapters and serializers.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
@@ -6347,7 +6347,7 @@ class Good {
             1. HttpClients should either use setConnectionManager and *only* call setMaxTotal and setDefaultMaxPerRoute on that ConnectionManager or
             2. not use a ConnectionManager and call setMaxConnTotal and setMaxConnPerRoute on the client directly
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="correctness,jpinpoint-rule,resilience" type="String" description="classification"/>
@@ -6399,7 +6399,7 @@ return HttpClientBuilder.create() // good
             Then performance will suffer due to a full TLS handshake for each request.&#13;
             Solution: HttpClients should disable connection state tracking in order to reuse TLS connections, since
             service calls for one pool have the same user identity/security context for all sessions. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
@@ -6458,7 +6458,7 @@ class Good {
             1. use setConnectionManager and call setMaxTotal and setDefaultMaxPerRoute on that connection manager, or
             2. use no ConnectionManager, call setMaxConnTotal and setMaxConnPerRoute on the client directly (v4 only).
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,performance,resilience" type="String" description="classification"/>
@@ -6576,7 +6576,7 @@ return HttpClientBuilder.create() // good, setConnectionManager called, pool con
             Solution: Set all these timeouts explicitly to proper reasoned values. See best practice values via the link. Use
             the setDefaultRequestConfig with a method with a RequestConfig object on HttpClient builders to set the
             timeouts. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="io,jpinpoint-rule,performance,pitfall,resilience" type="String" description="classification"/>
@@ -6721,7 +6721,7 @@ class GoodHttpClientV5 {
             possibly overload. &#13;
             Solution: Set connectTimeout and connectionRequestTimeout to values based om tests, for instance 200 ms and
             250 ms. respectively (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="io,jpinpoint-rule,performance,sustainability-low,resilience" type="String" description="classification"/>
@@ -6802,7 +6802,7 @@ public class HttpClientStuff {
             For instance, it may cause the connection not to be released to the connection pool, which leads to pool exhaustion and unresponsiveness.
             Solution: Release resources by closing the response via ClientHttpResponse.close() when throwing an Exception.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="io,jpinpoint-rule,performance,pitfall" type="String" description="classification"/>
@@ -6859,8 +6859,19 @@ class ValidatingClientHttpRequestInterceptorGoodEx implements ClientHttpRequestI
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-//MethodDeclaration[not(pmd-java:hasAnnotation('javax.annotation.PostConstruct') or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct'))]
 //MethodCall[pmd-java:matchesSig('javax.xml.bind.JAXBContext#newInstance(_*)') or pmd-java:matchesSig('jakarta.xml.bind.JAXBContext#newInstance(_*)')]
+  (: the nearest enclosing method decides, so a call in a nested (anonymous class) method is reported only once :)
+  [ancestor::MethodDeclaration[1][
+      not(pmd-java:hasAnnotation('javax.annotation.PostConstruct') or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct'))
+      (: ThreadLocal.initialValue() override: created once per thread :)
+      and not(@Name='initialValue' and ancestor::*[self::AnonymousClassDeclaration or self::ClassDeclaration][1][pmd-java:typeIs('java.lang.ThreadLocal')])
+  ]]
+  (: Map.computeIfAbsent and ThreadLocal.withInitial: created once per key or once per thread :)
+  [not(ancestor::LambdaExpression/parent::ArgumentList/parent::MethodCall[
+      (pmd-java:matchesSig('java.util.Map#computeIfAbsent(_,_)')
+        (: only a cache when the map outlives the call: not a map in a local variable :)
+        and not(*[1][self::VariableAccess and @Name = ancestor::MethodDeclaration[1]//LocalVariableDeclaration//VariableId/@Name]))
+      or pmd-java:matchesSig('java.lang.ThreadLocal#withInitial(_)')])]
                 ]]></value>
             </property>
         </properties>
@@ -6877,7 +6888,7 @@ class ValidatingClientHttpRequestInterceptorGoodEx implements ClientHttpRequestI
             This is often too high, leading to unnecessary long waiting times.
             Solution: Define both `maxConnections` and `pendingAcquireTimeout` with proper values, for instance, `50` and `300 [ms]` respectively.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>1</priority>
         <properties>
             <property name="tags" value="io,jpinpoint-rule,performance,sustainability-low,resilience" type="String" description="classification"/>
@@ -6912,7 +6923,7 @@ public ConnectionProvider connectionProviderGood() {
             Solution: Since ObjectMapper/JsonMapper objects are thread-safe after configuration in one thread, they can
             be shared afterward between requests and reused. So, reuse created instances, from a static field.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
@@ -6954,7 +6965,7 @@ public static JsonMapper createMapper() {
             results in 3 x 3 x 3 = 27 calls instead of 1. This may cause it not being able to restart.&#13;
             Solution: Have the retry mechanism in one location in the chain only, recommended only the one closest to
             the user. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>5</priority>
         <properties>
             <property name="tags" value="cpu,jpinpoint-rule,performance,resilience,suspicious,sustainability-low" type="String" description="classification"/>
@@ -6995,7 +7006,7 @@ public class Foo {
             Solution: Call setQueueCapacity, for instance with a value equal to CorePoolSize.
             Note that the pool will only grow beyond CorePoolSize up to MaxPoolSize when the queue is full.
             (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="bad-practice,jpinpoint-rule,memory,performance,sustainability-low" type="String" description="classification"/>
@@ -7038,7 +7049,7 @@ private ThreadPoolTaskExecutor good() {
             and connections may not (or not quick enough) become available from the pool.&#13;
             Solution: Use ClosableHttpClient to allow for invoking close on it to properly close the connection. Or use
             HttpComponentsClientHttpRequestFactory(httpClient) to let it manage closing. (jpinpoint-rules)
-        (jpinpoint-rules)</description>
+        </description>
         <priority>2</priority>
         <properties>
             <property name="tags" value="jpinpoint-rule,performance" type="String" description="classification"/>
@@ -7321,6 +7332,106 @@ public ModelAndView initialOverviewRender(RenderRequest request, String viewName
    return new ModelAndView("overview/" + viewName, modelMap);
 }
         ]]></example>
+    </rule>
+
+    <rule name="AvoidSelfInvocationOfProxiedMethods"
+          language="java"
+          message="A call to a method of the same bean bypasses the Spring proxy: the annotation on the called method has no effect."
+          externalInfoUrl="https://github.com/jborgers/PMD-jPinpoint-rules/tree/pmd7/docs/JavaCodePerformance.md#ipf02"
+          class="net.sourceforge.pmd.lang.rule.xpath.XPathRule">
+        <description>
+            Problem: Spring and libraries apply annotations like @Transactional, @Async, @Cacheable, @PreAuthorize and @CircuitBreaker through a proxy around the bean.
+            A call to another method of the same class (foo() or this.foo()) goes directly to the target and skips the proxy, so the annotation on the called method is silently ignored.
+            Solution: move the called method to another bean, or call it through a self injected proxy. See the docs for the annotations, exceptions and limitations.
+            (jpinpoint-rules)</description>
+        <priority>2</priority>
+        <properties>
+            <property name="tags" value="bad-practice,jpinpoint-rule,suspicious" type="String" description="classification"/>
+            <property name="xpath">
+                <value><![CDATA[
+(: A call without receiver, or on this, to a method of the same Spring bean: the proxy is skipped, so the proxy based annotation on the called method is ignored.
+   The called method is matched by name and number of arguments, so an overload with the same number of arguments may give a false positive.
+   The keys (name/number of arguments) of the proxied methods are computed once per bean, to keep this linear in class size. :)
+//ClassDeclaration[
+          pmd-java:hasAnnotation('org.springframework.stereotype.Service')
+          or pmd-java:hasAnnotation('org.springframework.stereotype.Component')
+          or pmd-java:hasAnnotation('org.springframework.stereotype.Controller')
+          or pmd-java:hasAnnotation('org.springframework.stereotype.Repository')
+          or pmd-java:hasAnnotation('org.springframework.web.bind.annotation.RestController')
+        ]/(
+  let $cls := .,
+      (: methods with an annotation that works through a proxy, except Transactional :)
+      $proxied := ClassBody/MethodDeclaration[
+          pmd-java:hasAnnotation('org.springframework.scheduling.annotation.Async')
+          or pmd-java:hasAnnotation('org.springframework.cache.annotation.Cacheable')
+          or pmd-java:hasAnnotation('org.springframework.cache.annotation.CachePut')
+          or pmd-java:hasAnnotation('org.springframework.cache.annotation.CacheEvict')
+          or pmd-java:hasAnnotation('org.springframework.cache.annotation.Caching')
+          or pmd-java:hasAnnotation('org.springframework.retry.annotation.Retryable')
+          or pmd-java:hasAnnotation('org.springframework.resilience.annotation.Retryable')
+          or pmd-java:hasAnnotation('org.springframework.resilience.annotation.ConcurrencyLimit')
+          or pmd-java:hasAnnotation('org.springframework.security.access.prepost.PreAuthorize')
+          or pmd-java:hasAnnotation('org.springframework.security.access.prepost.PostAuthorize')
+          or pmd-java:hasAnnotation('org.springframework.security.access.annotation.Secured')
+          or pmd-java:hasAnnotation('jakarta.annotation.security.RolesAllowed')
+          or pmd-java:hasAnnotation('javax.annotation.security.RolesAllowed')
+          or pmd-java:hasAnnotation('io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker')
+          or pmd-java:hasAnnotation('io.github.resilience4j.retry.annotation.Retry')
+          or pmd-java:hasAnnotation('io.github.resilience4j.ratelimiter.annotation.RateLimiter')
+          or pmd-java:hasAnnotation('io.github.resilience4j.bulkhead.annotation.Bulkhead')
+          or pmd-java:hasAnnotation('io.github.resilience4j.timelimiter.annotation.TimeLimiter')
+          or pmd-java:hasAnnotation('io.micrometer.core.annotation.Timed')
+          or pmd-java:hasAnnotation('io.micrometer.observation.annotation.Observed')
+        ] ! concat(@Name, '/', @Arity, if (FormalParameters/FormalParameter[@Varargs = true()]) then '+' else ''),
+      (: Transactional methods: no problem when the caller is transactional already, also by its class, unless the method has settings :)
+      $txPlain := ClassBody/MethodDeclaration[
+          pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional') or pmd-java:hasAnnotation('javax.transaction.Transactional')
+        ] ! concat(@Name, '/', @Arity, if (FormalParameters/FormalParameter[@Varargs = true()]) then '+' else ''),
+      (: Transactional methods with settings like REQUIRES_NEW: ignored by the self-invocation, always reported :)
+      $txSettings := ClassBody/MethodDeclaration[
+          (pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional') or pmd-java:hasAnnotation('javax.transaction.Transactional'))
+          and ModifierList/Annotation[pmd-java:typeIs('org.springframework.transaction.annotation.Transactional') or pmd-java:typeIs('jakarta.transaction.Transactional') or pmd-java:typeIs('javax.transaction.Transactional')]/AnnotationMemberList[*]
+        ] ! concat(@Name, '/', @Arity, if (FormalParameters/FormalParameter[@Varargs = true()]) then '+' else ''),
+      (: maps for a constant time lookup per call: comparing with the sequences is linear per call, so quadratic in class size.
+         The map: prefix is not bound in PMD, so the functions are referenced by their full name, once. A map is called like a function: $map($key). :)
+      $merge := Q{http://www.w3.org/2005/xpath-functions/map}merge#1,
+      $entry := Q{http://www.w3.org/2005/xpath-functions/map}entry#2,
+      $reported := $merge(($proxied, $txSettings) ! $entry(., true())),
+      $txPlainMap := $merge($txPlain ! $entry(., true()))
+  return $cls//MethodCall[
+    (: the nearest type: calls in a nested class, enum, record or anonymous class are not reported :)
+    ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration or self::AnonymousClassDeclaration][1] is $cls
+    and not(*[1][not(self::ArgumentList or self::ThisExpression)])
+    (: a qualified this must name the bean itself, not an outer class :)
+    and not(ThisExpression/ClassType[@SimpleName != $cls/@SimpleName])
+    (: keys of the call: name/number of arguments, and for a varargs method (key name/number of parameters+) every number of parameters up to arguments + 1 :)
+    and (let $name := @MethodName,
+             $argc := count(ArgumentList/*),
+             $keys := (concat($name, '/', $argc), (1 to $argc + 1) ! concat($name, '/', ., '+')) return
+         (some $k in $keys satisfies $reported($k))
+         or ((some $k in $keys satisfies $txPlainMap($k))
+             (: transactional already: by the calling method or its class, but not from a constructor or initializer, those do not open a transaction :)
+             and not(let $m := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1][self::MethodDeclaration]
+                     return exists($m) and not($m[pmd-java:hasAnnotation('jakarta.annotation.PostConstruct') or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
+                     and exists(($m | $cls)[pmd-java:hasAnnotation('org.springframework.transaction.annotation.Transactional') or pmd-java:hasAnnotation('jakarta.transaction.Transactional') or pmd-java:hasAnnotation('javax.transaction.Transactional')]))))
+  ]
+)
+]]></value>
+            </property>
+        </properties>
+        <example>
+            <![CDATA[
+@Service
+class OrderService {
+    void placeOrder() {
+        store(); // bad: the proxy is bypassed, there is no transaction
+    }
+
+    @Transactional
+    public void store() {}
+}
+            ]]>
+        </example>
     </rule>
 
     <rule name="AvoidSimpleCaches" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule" language="java" message="Avoid simple caching in production"

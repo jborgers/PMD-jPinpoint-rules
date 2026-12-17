@@ -390,11 +390,19 @@ public class RulesetMerger {
     private static List<String> addTagToDescriptionAndDoc(List<String> mergedFileLines, String taggedDescriptionEndTag) {
 
         List<String> fileLinesWithReplaced = new ArrayList<>(mergedFileLines.size());
+        String previousNonBlankLine = "";
+        // the tag to add, like (jpinpoint-rules) or a company tag, without the description end tag
+        Pattern tagEndedLinePattern = Pattern.compile(".*" + Pattern.quote(taggedDescriptionEndTag.replace(DESCRIPTION_END_TAG, "")) + "\\s*");
         for(String line : mergedFileLines) {
             Matcher matcher = TAGGED_DESCRIPTION_END_TAG_PATTERN.matcher(line);
-            if (!matcher.find()) {
+            // a tag at the end of the line before the end tag (on its own line or after text) also counts as already tagged
+            boolean alreadyTagged = matcher.find() || (line.trim().equals(DESCRIPTION_END_TAG) && tagEndedLinePattern.matcher(previousNonBlankLine).matches());
+            if (!alreadyTagged) {
                 // not yet tag so add our tag
                 line = line.replace(DESCRIPTION_END_TAG, taggedDescriptionEndTag);
+            }
+            if (!line.isBlank()) {
+                previousNonBlankLine = line;
             }
             // TODO replace externalInfoUrl="..."
             line = line.replace("${doc_root}", COMPANY_DOC_ROOT);
