@@ -253,4 +253,49 @@ class Runtime {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>one violation per append call with a concatenation: in a lambda and in an anonymous class (not also for the enclosing statement), and a chain with two concatenations</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>6,13,19,19</expected-linenumbers>
+        <code><![CDATA[
+import java.util.List;
+
+class Calls {
+    void lambda(StringBuilder sb, List<String> xs) {
+        xs.forEach(x -> {
+            sb.append("a" + x); // bad
+        });
+    }
+
+    void anonymous(StringBuilder sb) {
+        Runnable r = new Runnable() {
+            public void run() {
+                sb.append("b" + sb.length()); // bad
+            }
+        };
+    }
+
+    void chained(StringBuilder sb, String a, String b) {
+        sb.append("x" + a).append("y" + b); // bad: two concatenations, two violations
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a violation on a multi line chain is reported on the line of the concatenation</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>4</expected-linenumbers>
+        <code><![CDATA[
+class MultiLine {
+    String build(StringBuilder sb, String x) {
+        sb.append("a")
+            .append("b" + x) // bad: reported on the concatenation, not on the start of the chain
+            .append("c");
+        return sb.toString();
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
