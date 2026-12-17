@@ -132,4 +132,19 @@ class PlainClass {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: a servlet is shared, user data in a field</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>2,6</expected-linenumbers>
+        <code><![CDATA[
+class MyServlet extends jakarta.servlet.http.HttpServlet {
+    private String sessionId; // bad
+}
+
+class MyJavaxServlet extends javax.servlet.http.HttpServlet {
+    private String sessionId; // bad
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

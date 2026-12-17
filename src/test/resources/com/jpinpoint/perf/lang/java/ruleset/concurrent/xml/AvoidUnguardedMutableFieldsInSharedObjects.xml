@@ -748,4 +748,144 @@ class PlainClass {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: a servlet is shared (one instance for all requests), also without a stereotype annotation</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,9,13</expected-linenumbers>
+        <code><![CDATA[
+import java.util.ArrayList;
+import java.util.List;
+
+class JakartaServlet extends jakarta.servlet.http.HttpServlet {
+    private final List<String> services = new ArrayList<>(); // bad
+}
+
+class JavaxServlet extends javax.servlet.http.HttpServlet {
+    private final List<String> services = new ArrayList<>(); // bad
+}
+
+class DirectServlet extends jakarta.servlet.GenericServlet {
+    private String lastUser; // bad
+    public void service(jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res) {
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: fields assigned in the lifecycle init methods of filters and servlets, they run once, like @PostConstruct</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class JakartaFilterInit implements jakarta.servlet.Filter {
+    private jakarta.servlet.FilterConfig config;
+    public void init(jakarta.servlet.FilterConfig cfg) {
+        this.config = cfg;
+    }
+}
+
+class JavaxFilterInit implements javax.servlet.Filter {
+    private javax.servlet.FilterConfig config;
+    public void init(javax.servlet.FilterConfig cfg) {
+        this.config = cfg;
+    }
+}
+
+class SpringFilterInit extends org.springframework.web.filter.GenericFilterBean {
+    private String name;
+    protected void initFilterBean() {
+        this.name = "x";
+    }
+}
+
+class JakartaServletInit extends jakarta.servlet.http.HttpServlet {
+    private jakarta.servlet.ServletConfig config;
+    private String other;
+    public void init(jakarta.servlet.ServletConfig cfg) {
+        this.config = cfg;
+    }
+    public void init() {
+        this.other = "x";
+    }
+}
+
+class JavaxServletInit extends javax.servlet.http.HttpServlet {
+    private javax.servlet.ServletConfig config;
+    private String other;
+    public void init(javax.servlet.ServletConfig cfg) {
+        this.config = cfg;
+    }
+    public void init() {
+        this.other = "x";
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: init with other parameters is not the lifecycle method, and a field assigned in doGet is shared state</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>2,3,13</expected-linenumbers>
+        <code><![CDATA[
+class NotLifecycle implements jakarta.servlet.Filter {
+    private String a; // bad
+    private String b; // bad
+    public void init(String x) {
+        this.a = x;
+    }
+    public void set(String x) {
+        this.b = x;
+    }
+}
+
+class ServletOtherMethod extends jakarta.servlet.http.HttpServlet {
+    private String last; // bad
+    protected void doGet(jakarta.servlet.http.HttpServletRequest r, jakarta.servlet.http.HttpServletResponse s) {
+        this.last = r.getRemoteUser();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: only the exact lifecycle signatures count: init(FilterConfig, String), init(String) in a servlet, init() in a filter, initFilterBean() in a plain filter, initFilterBean(String)</description>
+        <expected-problems>5</expected-problems>
+        <expected-linenumbers>2,9,16,23,30</expected-linenumbers>
+        <code><![CDATA[
+class FilterTwoParams implements jakarta.servlet.Filter {
+    private String a; // bad
+    public void init(jakarta.servlet.FilterConfig cfg, String x) {
+        this.a = "x";
+    }
+}
+
+class ServletInitWithString extends jakarta.servlet.http.HttpServlet {
+    private String b; // bad
+    public void init(String x) {
+        this.b = x;
+    }
+}
+
+class FilterInitWithoutParameters implements jakarta.servlet.Filter {
+    private String c; // bad
+    public void init() {
+        this.c = "x";
+    }
+}
+
+class FilterWithInitFilterBeanName implements jakarta.servlet.Filter {
+    private String d; // bad
+    protected void initFilterBean() {
+        this.d = "x";
+    }
+}
+
+class SpringFilterInitFilterBeanWithParameter extends org.springframework.web.filter.GenericFilterBean {
+    private String e; // bad
+    protected void initFilterBean(String x) {
+        this.e = x;
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

@@ -343,4 +343,21 @@ class PlainClass {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: a servlet is shared, non private fields</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>4,8</expected-linenumbers>
+        <code><![CDATA[
+import java.util.List;
+
+class MyServlet extends jakarta.servlet.http.HttpServlet {
+    List<String> services; // bad
+}
+
+class MyJavaxServlet extends javax.servlet.http.HttpServlet {
+    public List<String> services; // bad
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
