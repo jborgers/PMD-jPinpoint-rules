@@ -2032,52 +2032,76 @@ import java.time.LocalDataTime; // good
             <property name="xpath">
                 <value>
                     <![CDATA[
-//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')]/ArgumentList/*[1][self::StringLiteral or self::VariableAccess]
-[not(@Image=ancestor::MethodDeclaration//TryStatement//FinallyClause//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]/ArgumentList/*[1]/@Image
-or ancestor::MethodDeclaration//TryStatement//FinallyClause//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')]
-(: Helper method called from a finally block removes/clears the key — allow via class-level lookup (covers both class-level and current-method finally callers) :)
-or @Image = ancestor::ClassBody//MethodDeclaration[
-      @Name = (ancestor::ClassBody//TryStatement//FinallyClause//MethodCall | ancestor::MethodDeclaration//TryStatement//FinallyClause//MethodCall)/@MethodName
-    ]//MethodCall[
-         pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')
-         or (@MethodName='remove' and TypeExpression/ClassType[pmd-java:typeIs('org.slf4j.MDC')])
-     ]/ArgumentList/*[1]/@Image
-or ancestor::ClassBody//MethodDeclaration[
-      @Name = (ancestor::ClassBody//TryStatement//FinallyClause//MethodCall | ancestor::MethodDeclaration//TryStatement//FinallyClause//MethodCall)/@MethodName
-    ]//MethodCall[
-         pmd-java:matchesSig('org.slf4j.MDC#clear()')
-         or (@MethodName='clear' and TypeExpression/ClassType[pmd-java:typeIs('org.slf4j.MDC')])
-     ]
-or @Image=ancestor::ClassBody//MethodDeclaration[@Name='afterCompletion' or @Name='postHandle']//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]/ArgumentList/*[1]/@Image
-or ancestor::ClassBody//MethodDeclaration[@Name='afterCompletion' or @Name='postHandle']//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')]
-(: Issue 326, doFinally, not sure to accept :)
-(:or @Image=ancestor::MethodDeclaration//MethodCall[@MethodName='doFinally']//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]/ArgumentList/*[1]/@Image
-or ancestor::MethodDeclaration//MethodCall[@MethodName='doFinally']//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')]:)
-(: Issue 473, a put in a method only called from a try block with a remove of that key, or a clear :)
-(: a put of a key not in a try statement nor with a doFinally :)
-or not(ancestor::TryStatement) and not(.//MethodCall[@MethodName='doFinally'])
-    (: if method is non-private -> violation :)
-    and not ((ancestor::MethodDeclaration/@Visibility!='private'
-        (: or in a method called from a non-try scope -> violation:)
-        or ancestor::MethodDeclaration/@Name = ancestor::ClassBody//MethodDeclaration[not(.//TryStatement)]//MethodCall/@MethodName)
-        (: or in a method not called from a try statement with a finally -> violation :)
-        or not(ancestor::MethodDeclaration/@Name=ancestor::ClassBody//TryStatement[.//FinallyClause]/Block//MethodCall/@MethodName)
-        (: or in a method called from a try statement and the key not removed / cleared in finally :)
-        or (ancestor::MethodDeclaration/@Name=ancestor::ClassBody//TryStatement[.//FinallyClause]/Block//MethodCall/@MethodName and
-        not(
-            (: direct remove in the same try's finally :)
-            @Image = ancestor::ClassBody//TryStatement/FinallyClause//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]/ArgumentList/*[1]/@Image
-            or ancestor::ClassBody//TryStatement//FinallyClause//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')]
-            (: or remove/clear inside a method that is called from that finally (Issue #653) :)
-            or @Image = ancestor::ClassBody//MethodDeclaration[
-                @Name = ancestor::ClassBody//TryStatement[.//Block//MethodCall/@MethodName = ancestor::MethodDeclaration/@Name]/FinallyClause//MethodCall/@MethodName
-            ]//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]/ArgumentList/*[1]/@Image
-            or ancestor::ClassBody//MethodDeclaration[
-                @Name = ancestor::ClassBody//TryStatement[.//Block//MethodCall/@MethodName = ancestor::MethodDeclaration/@Name]/FinallyClause//MethodCall/@MethodName
-            ]//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')]
+(: Per top level type, the lookups over the whole type are computed once and kept in maps, a lookup per put would be quadratic or worse.
+   The map: prefix is not bound in PMD, so the functions are used by their full name. :)
+/CompilationUnit/*[.//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')]]
+/(let $merge := Q{http://www.w3.org/2005/xpath-functions/map}merge#1,
+      $mergeCombine := Q{http://www.w3.org/2005/xpath-functions/map}merge#2,
+      $entry := Q{http://www.w3.org/2005/xpath-functions/map}entry#2,
+      $combine := map{'duplicates': 'combine'},
+      $keyOf := function($call) { $call/ArgumentList/*[1]/string((@Name, @LiteralText)[1]) },
+      $keySet := function($calls) { $merge(for $c in $calls return $entry($keyOf($c), true())) },
+      $nameSet := function($names) { $merge(for $n in $names return $entry($n, true())) },
+      $allRemoves := .//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')],
+      $allClears := .//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')],
+      (: methods called from a finally block: their removes and clears count, also Issue #653 :)
+      $finallyNames := $nameSet(.//TryStatement//FinallyClause//MethodCall/@MethodName/string(.)),
+      $inFinallyMethod := function($calls) { $calls[ancestor::MethodDeclaration[exists($finallyNames(string(@Name)))]] },
+      $helperKeys := $keySet($inFinallyMethod($allRemoves)),
+      $helperClears := exists($inFinallyMethod($allClears)),
+      (: Spring interceptor callbacks :)
+      $callbackKeys := $keySet($allRemoves[ancestor::MethodDeclaration[@Name = ('afterCompletion', 'postHandle')]]),
+      $callbackClears := exists($allClears[ancestor::MethodDeclaration[@Name = ('afterCompletion', 'postHandle')]]),
+      (: removes and clears in any finally block :)
+      $finallyKeys := $keySet($allRemoves[ancestor::FinallyClause]),
+      $finallyClears := exists($allClears[ancestor::FinallyClause]),
+      $calledFromNonTry := $nameSet(.//MethodDeclaration[not(.//TryStatement)]//MethodCall/@MethodName/string(.)),
+      $calledFromTryFinally := $nameSet(.//TryStatement[.//FinallyClause]/Block//MethodCall/@MethodName/string(.)),
+      (: Paired API: non-private methods with a remove or clear outside a finally. Only the nearest lambda or method counts: a remove in a local or anonymous class
+         or a lambda belongs to that code, not to the method around it.
+         A pair method only removes or clears: a method that also puts is a put without finally, not the other half of a pair. :)
+      $pairRemovesByKey := $mergeCombine(for $r in $allRemoves[not(ancestor::FinallyClause)],
+              $m in $r/ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][self::MethodDeclaration][@Visibility != 'private'][not(.//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')])]
+          return $entry($keyOf($r), $m), $combine),
+      $pairRemoveMethods := $allRemoves[not(ancestor::FinallyClause)]/ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][self::MethodDeclaration][@Visibility != 'private'][not(.//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')])],
+      $pairClearMethods := $allClears[not(ancestor::FinallyClause)]/ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][self::MethodDeclaration][@Visibility != 'private'][not(.//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')])]
+  return .//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#put(java.lang.String,java.lang.String)')]/ArgumentList/*[1][self::StringLiteral or self::VariableAccess]
+[let $key := string((@Name, @LiteralText)[1]),
+     $put := ancestor::MethodDeclaration[1],
+     $cls := ancestor::ClassBody[1]
+ return not(
+    (: remove or clear in a finally of the same method :)
+    $key = ancestor::MethodDeclaration//TryStatement//FinallyClause//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#remove(java.lang.String)')]/ArgumentList/*[1]/string((@Name, @LiteralText)[1])
+    or exists(ancestor::MethodDeclaration//TryStatement//FinallyClause//MethodCall[pmd-java:matchesSig('org.slf4j.MDC#clear()')])
+    (: helper method called from a finally block removes/clears the key :)
+    or exists($helperKeys($key))
+    or $helperClears
+    or exists($callbackKeys($key))
+    or $callbackClears
+    (: Paired API: the put is half of a put/clear pair, the caller has to call the clear in a finally, which is not checked across classes.
+       Another non-private method of the class, without the clear in a finally, clears all, or removes the same key, or the key is a parameter of the method with the put (private helper) and there is such a remove or clear. :)
+    or exists($pairClearMethods[parent::* is $cls][not(. is $put)])
+    or exists($pairRemovesByKey($key)[parent::* is $cls][not(. is $put)])
+    or (self::VariableAccess[@Name = $put/FormalParameters/FormalParameter/VariableId/@Name]
+        and exists($pairRemoveMethods[parent::* is $cls][not(. is $put)]))
+    (: Issue 473, a put in a method only called from a try block with a remove of that key, or a clear :)
+    (: a put of a key not in a try statement :)
+    or not(ancestor::TryStatement)
+        (: if method is non-private -> violation :)
+        and not ((ancestor::MethodDeclaration/@Visibility!='private'
+            (: or in a method called from a non-try scope -> violation:)
+            or (some $n in ancestor::MethodDeclaration/@Name satisfies exists($calledFromNonTry(string($n)))))
+            (: or in a method not called from a try statement with a finally -> violation :)
+            or not(some $n in ancestor::MethodDeclaration/@Name satisfies exists($calledFromTryFinally(string($n))))
+            (: or in a method called from a try statement and the key not removed / cleared in finally :)
+            or ((some $n in ancestor::MethodDeclaration/@Name satisfies exists($calledFromTryFinally(string($n)))) and
+            not(
+                (: direct remove in a finally :)
+                exists($finallyKeys($key))
+                or $finallyClears
+            ))
         )
-    ))
-)]
+)])
 ]]>
                 </value>
             </property>

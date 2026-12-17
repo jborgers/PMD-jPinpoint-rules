@@ -331,4 +331,607 @@ class Issue653 {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>No violation: utility class with a put method and a non-private clear method that removes the same keys</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.MDC;
+
+public final class RequestLoggingContext {
+
+    private static final String MDC_USER_ID = "userId";
+    private static final String MDC_SESSION_ID = "sessionId";
+
+    private RequestLoggingContext() {
+    }
+
+    public static void putUserContext(HttpServletRequest request) {
+        MDC.put(MDC_SESSION_ID, request.getHeader("X-Session-Id"));
+        MDC.put(MDC_USER_ID, request.getHeader("X-User-Id"));
+        MDC.put("literalKey", "v");
+    }
+
+    public static void clearUserContext() {
+        MDC.remove(MDC_SESSION_ID);
+        MDC.remove(MDC_USER_ID);
+        MDC.remove("literalKey");
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: the clear method removes only other keys, a key that is not removed in the class is reported</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+public final class PartialContext {
+
+    private static final String KEY_A = "a";
+    private static final String KEY_B = "b";
+
+    public static void put(String v) {
+        MDC.put(KEY_A, v); // bad
+        MDC.put(KEY_B, v);
+    }
+
+    public static void clear() {
+        MDC.remove(KEY_B);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: a clear method with MDC.clear pairs all puts</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+public final class ClearAllContext {
+
+    public static void put(String v) {
+        MDC.put("a", v);
+    }
+
+    public static void clear() {
+        MDC.clear();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: private helper puts a key that is a parameter, a non-private method of the class clears</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+public final class HelperContext {
+
+    private static final String KEY_A = "a";
+    private static final String KEY_B = "b";
+
+    public static void putContext(String a, String b) {
+        storeInMdc(KEY_A, a);
+        storeInMdc(KEY_B, b);
+    }
+
+    public static void clearContext() {
+        MDC.remove(KEY_A);
+        MDC.remove(KEY_B);
+    }
+
+    private static void storeInMdc(String key, String value) {
+        MDC.put(key, value);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: remove only in a private method not called from a finally does not pair a put; key parameter without any clear in the class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>12</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+public final class NoClearContext {
+
+    private static final String KEY_A = "a";
+
+    public static void putContext(String a) {
+        storeInMdc(KEY_A, a);
+    }
+
+    private static void storeInMdc(String key, String value) {
+        MDC.put(key, value); // bad
+    }
+
+    private static void unusedRemove() {
+        MDC.remove(KEY_A);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: private helper with the key as one of several parameters and a conditional value, clear method declared first</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.MDC;
+
+public final class MdcLoggerUtil {
+
+    private static final String SESSION_HEADER = "X-Example-Session-Id";
+    private static final String TICKET_HEADER = "X-Example-Auth-Ticket";
+
+    private static final String MDC_SESSION_ID = "sessionId";
+    private static final String MDC_TICKET = "ticket";
+
+    private MdcLoggerUtil() {}
+
+    public static void clearMdcValues() {
+        MDC.remove(MDC_SESSION_ID);
+        MDC.remove(MDC_TICKET);
+    }
+
+    public static void addMdcValues(HttpServletRequest request) {
+        storeInMdc(MDC_SESSION_ID, SESSION_HEADER, request);
+        storeInMdc(MDC_TICKET, TICKET_HEADER, request);
+    }
+
+    private static void storeInMdc(
+            String key, String headerName, HttpServletRequest request) {
+        String value = request.getHeader(headerName);
+        MDC.put(key, value != null ? value : "");
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Remove or clear in a helper method called from a finally: put in the try block itself</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>7</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class HelperFromFinally {
+    void run() {
+        try {
+            MDC.put("a", "v");
+            MDC.put("b", "v"); // bad
+        } finally {
+            cleanup();
+        }
+    }
+    private void cleanup() {
+        MDC.remove("a");
+    }
+}
+
+class HelperClearFromFinally {
+    void run() {
+        try {
+            MDC.put("a", "v");
+        } finally {
+            cleanupAll();
+        }
+    }
+    private void cleanupAll() {
+        MDC.clear();
+    }
+}
+        ]]></code>
+    </test-code>
+
+        <test-code>
+        <description>Interceptor callbacks afterCompletion and postHandle: remove of the key or clear in a finally</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>6</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class RemoveInCallback {
+    public boolean preHandle(Object request) {
+        MDC.put("a", "v");
+        MDC.put("b", "v"); // bad
+        return true;
+    }
+    public void afterCompletion(Object request) {
+        try {
+            log();
+        } finally {
+            MDC.remove("a");
+        }
+    }
+    private void log() {
+    }
+}
+
+class ClearInCallback {
+    public boolean preHandle(Object request) {
+        MDC.put("a", "v");
+        return true;
+    }
+    public void postHandle(Object request) {
+        try {
+            log();
+        } finally {
+            MDC.clear();
+        }
+    }
+    private void log() {
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: the put method itself removes the key but not in a finally, that is not a pair</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,16,23</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class SameMethod {
+    public void both() {
+        MDC.put("a", "v"); // bad
+        work();
+        MDC.remove("a");
+    }
+
+    private void work() {
+    }
+}
+
+class SameMethodParam {
+    public void store(String key, String v) {
+        MDC.put(key, v); // bad
+        MDC.remove("other");
+    }
+}
+
+class SameMethodClear {
+    public void bothClear() {
+        MDC.put("b", "v"); // bad
+        work();
+        MDC.clear();
+    }
+
+    private void work() {
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: a private method with a put that is never called, and one called only from a try without finally</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>5,17</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class Unused {
+    private void neverCalled() {
+        MDC.put("a", "v"); // bad
+    }
+
+    void run() {
+        try {
+            tryOnly();
+        } catch (RuntimeException e) {
+            throw e;
+        }
+    }
+
+    private void tryOnly() {
+        MDC.put("b", "v"); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: the clear is in another class: a nested class does not pair with the outer class</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class Outer {
+    public static void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    static class Nested {
+        public static void clear() {
+            MDC.clear();
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: a remove or clear in a private method does not pair with a put, the caller can not call it</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,17</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class PrivateRemove {
+    private static final String KEY = "a";
+
+    public static void put(String v) {
+        MDC.put(KEY, v); // bad
+    }
+
+    private static void remove() {
+        MDC.remove(KEY);
+    }
+}
+
+class PrivateClear {
+    public static void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    private static void clear() {
+        MDC.clear();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: a remove in a finally is not a pair, and only a string literal or a variable as key is checked</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>13</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class FinallyRemove {
+    public void other() {
+        try {
+            work();
+        } finally {
+            MDC.remove("a");
+        }
+    }
+
+    public static void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    private static void work() {
+    }
+}
+
+class OtherKey {
+    static String key() { return "a"; }
+
+    public static void put(String v) {
+        MDC.put(key(), v); // not checked, only a literal or a variable
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a remove or clear in a local or anonymous class, or a lambda, belongs to that code and not to the enclosing public method: it does not pair with a put of the outer class</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>5,19,20,35</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class LocalCleanup {
+    public void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    public void build() {
+        class Local {
+            void cleanup() {
+                MDC.remove("a");
+            }
+        }
+    }
+}
+
+class AnonymousCleanup {
+    public void put(String v) {
+        MDC.put("a", v); // bad
+        MDC.put("b", v); // bad
+    }
+
+    public void build() {
+        Runnable r = new Runnable() {
+            public void run() {
+                MDC.remove("a");
+                MDC.clear();
+            }
+        };
+    }
+}
+
+class LambdaCleanup {
+    public void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    public void build() {
+        Runnable r = () -> MDC.remove("a");
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a public method of the class itself still pairs, also with a nested class that has its own put and clear pair, and a lambda elsewhere does not interfere</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class NestedPairs {
+    public void put(String v) {
+        MDC.put("a", v);
+        MDC.put("b", v);
+    }
+
+    public void clearAll() {
+        MDC.remove("a");
+    }
+
+    public void clearMore() {
+        MDC.clear();
+    }
+
+    public void build() {
+        Runnable r = () -> MDC.remove("b");
+    }
+
+    static class Nested {
+        public void put(String v) {
+            MDC.put("n", v);
+        }
+
+        public void clear() {
+            MDC.remove("n");
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a clear in a lambda, or a remove in an anonymous class or lambda, does not pair with a put of the key of a helper method either</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,15,29</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class LambdaClear {
+    public void put(String v) {
+        MDC.put("a", v); // bad
+    }
+
+    public void build() {
+        Runnable r = () -> MDC.clear();
+    }
+}
+
+class AnonymousRemoveForParameterKey {
+    private void store(String key, String value) {
+        MDC.put(key, value); // bad
+    }
+
+    public void build() {
+        Runnable r = new Runnable() {
+            public void run() {
+                MDC.remove("a");
+            }
+        };
+    }
+}
+
+class LambdaRemoveForParameterKey {
+    private void store(String key, String value) {
+        MDC.put(key, value); // bad
+    }
+
+    public void build() {
+        Runnable r = () -> MDC.remove("a");
+    }
+}
+
+class PairedParameterKey {
+    private void store(String key, String value) {
+        MDC.put(key, value);
+    }
+
+    public void clear() {
+        MDC.remove("a");
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a method that puts is not the other half of a pair: a remove or clear in a method that also puts does not exempt, so handlers with put and clear in the same method are reported</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,11,22</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class Handler {
+    public void handleOrder(String user) {
+        MDC.put("user", user); // bad: leaks when doWork throws
+        doWork();
+        MDC.clear();
+    }
+
+    public void handlePayment(String user) {
+        MDC.put("user", user); // bad: same
+        doWork();
+        MDC.remove("user");
+    }
+
+    private void doWork() {
+    }
+}
+
+class HandlerWithLambda {
+    public void handle(String user) {
+        Runnable r = () -> MDC.put("lambda", user); // bad: a put in a lambda of the method
+        MDC.remove("lambda");
+    }
+
+    public void ok(String user) {
+        MDC.put("a", user); // paired with clear below, not reported
+    }
+
+    public void clear() {
+        MDC.remove("a");
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a helper that puts a key parameter is not paired with a remove or clear in a method that also puts</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>5,10,16,21</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.MDC;
+
+class ParameterKey {
+    public void handle(String user) {
+        MDC.put("user", user); // bad
+        MDC.remove("user");
+    }
+
+    private void store(String key, String value) {
+        MDC.put(key, value); // bad: the only remove is in a method that also puts
+    }
+}
+
+class ParameterKeyWithClear {
+    public void handle(String user) {
+        MDC.put("user", user); // bad
+        MDC.clear();
+    }
+
+    private void store(String key, String value) {
+        MDC.put(key, value); // bad: the only clear is in a method that also puts
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
