@@ -925,66 +925,69 @@ class PlainClass {
     </test-code>
 
     <test-code>
-        <description>violation: a servlet is shared (one instance for all requests), assignment to a field in doGet</description>
-        <expected-problems>2</expected-problems>
-        <expected-linenumbers>4,11</expected-linenumbers>
+        <description>violation: a jakarta servlet is shared (one instance for all requests), assignment to a field in doGet</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
         <code><![CDATA[
-class MyServlet extends jakarta.servlet.http.HttpServlet {
-    private String lastUser;
-    protected void doGet(jakarta.servlet.http.HttpServletRequest r, jakarta.servlet.http.HttpServletResponse s) {
-        lastUser = r.getRemoteUser(); // bad
-    }
-}
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
-class MyJavaxServlet extends javax.servlet.http.HttpServlet {
+class MyServlet extends HttpServlet {
     private String lastUser;
-    protected void doGet(javax.servlet.http.HttpServletRequest r, javax.servlet.http.HttpServletResponse s) {
-        this.lastUser = r.getRemoteUser(); // bad
+    protected void doGet(HttpServletRequest r, HttpServletResponse s) {
+        lastUser = r.getRemoteUser(); // bad
     }
 }
         ]]></code>
     </test-code>
 
     <test-code>
-        <description>no violation: assignments in the lifecycle init methods of filters and servlets, they run once, like @PostConstruct</description>
+        <description>violation: a javax servlet is shared (one instance for all requests), assignment to a field in doGet</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+class MyServlet extends HttpServlet {
+    private String lastUser;
+    protected void doGet(HttpServletRequest r, HttpServletResponse s) {
+        lastUser = r.getRemoteUser(); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: assignments in the lifecycle init methods of jakarta filters and servlets, they run once, like @PostConstruct</description>
         <expected-problems>0</expected-problems>
         <code><![CDATA[
-class JakartaFilterInit implements jakarta.servlet.Filter {
-    private jakarta.servlet.FilterConfig config;
-    public void init(jakarta.servlet.FilterConfig cfg) {
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterConfig;
+import jakarta.servlet.ServletConfig;
+import jakarta.servlet.http.HttpServlet;
+import org.springframework.web.filter.GenericFilterBean;
+
+class FilterInit implements Filter {
+    private FilterConfig config;
+    public void init(FilterConfig cfg) {
         this.config = cfg;
     }
 }
 
-class JavaxFilterInit implements javax.servlet.Filter {
-    private javax.servlet.FilterConfig config;
-    public void init(javax.servlet.FilterConfig cfg) {
-        this.config = cfg;
-    }
-}
-
-class SpringFilterInit extends org.springframework.web.filter.GenericFilterBean {
+class SpringFilterInit extends GenericFilterBean {
     private String name;
     protected void initFilterBean() {
         this.name = "x";
     }
 }
 
-class JakartaServletInit extends jakarta.servlet.http.HttpServlet {
-    private jakarta.servlet.ServletConfig config;
+class ServletInit extends HttpServlet {
+    private ServletConfig config;
     private String other;
-    public void init(jakarta.servlet.ServletConfig cfg) {
-        this.config = cfg;
-    }
-    public void init() {
-        this.other = "x";
-    }
-}
-
-class JavaxServletInit extends javax.servlet.http.HttpServlet {
-    private javax.servlet.ServletConfig config;
-    private String other;
-    public void init(javax.servlet.ServletConfig cfg) {
+    public void init(ServletConfig cfg) {
         this.config = cfg;
     }
     public void init() {
@@ -995,21 +998,29 @@ class JavaxServletInit extends javax.servlet.http.HttpServlet {
     </test-code>
 
     <test-code>
-        <description>violation: init with other parameters is not the lifecycle method, and an assignment in doGet is shared state</description>
-        <expected-problems>2</expected-problems>
-        <expected-linenumbers>4,11</expected-linenumbers>
+        <description>no violation: assignments in the lifecycle init methods of javax filters and servlets, they run once, like @PostConstruct</description>
+        <expected-problems>0</expected-problems>
         <code><![CDATA[
-class NotLifecycle implements jakarta.servlet.Filter {
-    private String a;
-    public void init(String x) {
-        this.a = x; // bad
+import javax.servlet.Filter;
+import javax.servlet.FilterConfig;
+import javax.servlet.ServletConfig;
+import javax.servlet.http.HttpServlet;
+
+class FilterInit implements Filter {
+    private FilterConfig config;
+    public void init(FilterConfig cfg) {
+        this.config = cfg;
     }
 }
 
-class ServletOtherMethod extends jakarta.servlet.http.HttpServlet {
-    private String last;
-    protected void doGet(jakarta.servlet.http.HttpServletRequest r, jakarta.servlet.http.HttpServletResponse s) {
-        this.last = r.getRemoteUser(); // bad
+class ServletInit extends HttpServlet {
+    private ServletConfig config;
+    private String other;
+    public void init(ServletConfig cfg) {
+        this.config = cfg;
+    }
+    public void init() {
+        this.other = "x";
     }
 }
         ]]></code>
@@ -1018,37 +1029,42 @@ class ServletOtherMethod extends jakarta.servlet.http.HttpServlet {
     <test-code>
         <description>violation: only the exact lifecycle signatures count: init(FilterConfig, String), init(String) in a servlet, init() in a filter, initFilterBean() in a plain filter, initFilterBean(String)</description>
         <expected-problems>5</expected-problems>
-        <expected-linenumbers>4,11,18,25,32</expected-linenumbers>
+        <expected-linenumbers>9,16,23,30,37</expected-linenumbers>
         <code><![CDATA[
-class FilterTwoParams implements jakarta.servlet.Filter {
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterConfig;
+import jakarta.servlet.http.HttpServlet;
+import org.springframework.web.filter.GenericFilterBean;
+
+class FilterTwoParams implements Filter {
     private String a;
-    public void init(jakarta.servlet.FilterConfig cfg, String x) {
+    public void init(FilterConfig cfg, String x) {
         this.a = "x"; // bad
     }
 }
 
-class ServletInitWithString extends jakarta.servlet.http.HttpServlet {
+class ServletInitWithString extends HttpServlet {
     private String b;
     public void init(String x) {
         this.b = x; // bad
     }
 }
 
-class FilterInitWithoutParameters implements jakarta.servlet.Filter {
+class FilterInitWithoutParameters implements Filter {
     private String c;
     public void init() {
         this.c = "x"; // bad
     }
 }
 
-class FilterWithInitFilterBeanName implements jakarta.servlet.Filter {
+class FilterWithInitFilterBeanName implements Filter {
     private String d;
     protected void initFilterBean() {
         this.d = "x"; // bad
     }
 }
 
-class SpringFilterInitFilterBeanWithParameter extends org.springframework.web.filter.GenericFilterBean {
+class SpringFilterInitFilterBeanWithParameter extends GenericFilterBean {
     private String e;
     protected void initFilterBean(String x) {
         this.e = x; // bad
