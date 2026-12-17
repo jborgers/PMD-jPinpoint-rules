@@ -1958,10 +1958,11 @@ class Foo {
     and not(parent::ArgumentList/parent::MethodCall[
         pmd-java:typeIs('java.util.Comparator')
     ])
-    (: used in non-static-final way :)
-    and not(ancestor::FieldDeclaration[pmd-java:modifiers() = ('final') and pmd-java:modifiers() = ('static')])
-    (: a static initializer block runs only once :)
-    and not(ancestor::Initializer[@Static = true()])
+    (: created once: the nearest code that runs it is a static final field or a static initializer block, not a lambda or method created there :)
+    and not(ancestor::*[self::LambdaExpression or self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer or self::FieldDeclaration][1][
+        self::FieldDeclaration[pmd-java:modifiers() = ('final') and pmd-java:modifiers() = ('static')]
+        or self::Initializer[@Static = true()]
+    ])
 ]
 ]]></value>
             </property>
