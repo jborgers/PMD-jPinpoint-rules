@@ -733,4 +733,115 @@ class OwnMethod {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Violation: an overload on an atomic subclass with other parameters, or other types, is no atomic increment</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>17,19</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+
+class Overloads extends AtomicInteger {
+    private Logger log;
+
+    String incrementAndGet(String s) {
+        return s.toUpperCase();
+    }
+
+    int addAndGet(String s, int more) {
+        return more;
+    }
+
+    void overloads() {
+        String upper = incrementAndGet("a");
+        log.info("{}", upper); // bad: no side effect
+        int more = addAndGet("a", 1);
+        log.info("{}", more); // bad
+        int real = incrementAndGet();
+        log.info("{}", real);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: an initializer or field initializer of an anonymous class runs during the construction: a side effect of the initialization, a method of it does not</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>29</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Iterator;
+import org.slf4j.Logger;
+
+class AnonymousInitializers {
+    private Logger log;
+
+    void initializer(Iterator<String> it) {
+        Object arg = new Object() {
+            {
+                it.next();
+            }
+        };
+        log.info("{}", arg);
+    }
+
+    void fieldInitializer(Iterator<String> it) {
+        Object arg = new Object() {
+            private final String first = it.next();
+        };
+        log.info("{}", arg);
+    }
+
+    void method(Iterator<String> it) {
+        Object arg = new Object() {
+            public String toString() {
+                return it.next();
+            }
+        };
+        log.info("{}", arg); // bad: the method runs later
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: every atomic increment and add of AtomicInteger and AtomicLong is a side effect, also nested in another call</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import org.slf4j.Logger;
+
+class AllAtomicMethods {
+    private Logger log;
+
+    void all(AtomicInteger integer, AtomicLong wide) {
+        String i0 = String.valueOf(integer.incrementAndGet());
+        log.info("{}", i0);
+        String i1 = String.valueOf(integer.getAndIncrement());
+        log.info("{}", i1);
+        String i2 = String.valueOf(integer.decrementAndGet());
+        log.info("{}", i2);
+        String i3 = String.valueOf(integer.getAndDecrement());
+        log.info("{}", i3);
+        String i4 = String.valueOf(integer.addAndGet(1));
+        log.info("{}", i4);
+        String i5 = String.valueOf(integer.getAndAdd(1));
+        log.info("{}", i5);
+        String l0 = String.valueOf(wide.incrementAndGet());
+        log.info("{}", l0);
+        String l1 = String.valueOf(wide.getAndIncrement());
+        log.info("{}", l1);
+        String l2 = String.valueOf(wide.decrementAndGet());
+        log.info("{}", l2);
+        String l3 = String.valueOf(wide.getAndDecrement());
+        log.info("{}", l3);
+        String l4 = String.valueOf(wide.addAndGet(1L));
+        log.info("{}", l4);
+        String l5 = String.valueOf(wide.getAndAdd(1L));
+        log.info("{}", l5);
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
