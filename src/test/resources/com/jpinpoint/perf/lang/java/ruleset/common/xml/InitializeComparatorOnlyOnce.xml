@@ -295,4 +295,122 @@ public class NonComparatorClass {
 }
         ]]></code>
     </test-code>
+    <test-code>
+        <description>No violation: static final Comparator initialized in a static initializer block; violation in an instance initializer and in a non-final static field assignment</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>18,22</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Comparator;
+
+public class StaticBlock {
+    static class Person { String getName() { return ""; } int getAge() { return 0; } }
+
+    private static final Comparator<Person> COMPARATOR;
+    private static final Comparator<Person> OTHER;
+
+    static {
+        COMPARATOR = Comparator.comparing(Person::getName).thenComparing(Person::getAge);
+        OTHER = Comparator.comparingInt(Person::getAge).reversed();
+    }
+
+    private Comparator<Person> instanceComparator;
+    private static Comparator<Person> staticNonFinal;
+
+    {
+        instanceComparator = Comparator.comparing(Person::getName); // bad
+    }
+
+    static void init() {
+        staticNonFinal = Comparator.comparing(Person::getName); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+    <test-code>
+        <description>a lambda or a method of an anonymous class created in a static final field or static initializer block runs later, per call: reported</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>12,16,21</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Consumer;
+
+class Lambdas {
+    static class P {
+        String getName() {
+            return "";
+        }
+    }
+
+    static final Consumer<List<P>> SORTER2 = l -> l.sort(Comparator.comparing(P::getName)); // bad: per call
+
+    static final Consumer<List<P>> SORTER;
+    static {
+        SORTER = l -> l.sort(Comparator.comparing(P::getName)); // bad: per call
+    }
+
+    static final Comparator<P> BY_NAME = new Comparator<P>() {
+        public int compare(P a, P b) {
+            return Comparator.comparing(P::getName).compare(a, b); // bad: per call
+        }
+    };
+
+    static final Comparator<P> ONCE = Comparator.comparing(P::getName);
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a local class in a static initializer block: its field, instance initializer and constructor run per instance, they are not the static block</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>12,15,19</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Comparator;
+
+class LocalClass {
+    static class P {
+        String getName() {
+            return "";
+        }
+    }
+
+    static {
+        class Local {
+            Object field = Comparator.comparing(P::getName); // bad: per instance
+
+            {
+                Comparator<P> c = Comparator.comparing(P::getName); // bad: per instance
+            }
+
+            Local() {
+                Comparator<P> c = Comparator.comparing(P::getName); // bad: per instance
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>only a static final field counts as created once: a static non final field and a final instance field are reported</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>10,11,12</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Comparator;
+
+class Fields {
+    static class P {
+        String getName() {
+            return "";
+        }
+    }
+
+    static Comparator<P> nonFinalStatic = Comparator.comparing(P::getName); // bad: can be reassigned
+    final Comparator<P> nonStaticFinal = Comparator.comparing(P::getName); // bad: per instance
+    Comparator<P> plain = Comparator.comparing(P::getName); // bad: per instance
+    static final Comparator<P> ONCE = Comparator.comparing(P::getName);
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
