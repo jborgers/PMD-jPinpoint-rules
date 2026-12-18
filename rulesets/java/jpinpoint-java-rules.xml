@@ -2852,12 +2852,11 @@ public class DateStuff {
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-//(ReturnStatement|ExpressionStatement|LocalVariableDeclaration)
-[.//MethodCall[pmd-java:matchesSig('java.lang.StringBuilder#append(java.lang.String)') or pmd-java:matchesSig('java.lang.StringBuffer#append(java.lang.String)')]
-  //ArgumentList[./InfixExpression[@Operator="+"]
-     /*[pmd-java:typeIs('java.lang.String')][count(..//VariableAccess) > 0
-        and not(..//VariableAccess/@Name = ancestor::ClassBody//VariableId[@Final=true()]/@Name)]]
-]
+(: One violation per append call with a concatenation, reported on the concatenation: also in lambdas and anonymous classes, and for each append in a chain.
+   Only the argument of the append call itself counts: a concatenation in the arguments of another call, e.g. append(format(a + b)), can not be replaced by an extra append.
+   A concatenation of compile time constants (also constants of other classes, imported or inherited) is evaluated by the compiler, so it is no problem. :)
+//MethodCall[pmd-java:matchesSig('java.lang.StringBuilder#append(java.lang.String)') or pmd-java:matchesSig('java.lang.StringBuffer#append(java.lang.String)')]
+  /ArgumentList/InfixExpression[not(@CompileTimeConstant = true())]
 	]]></value>
             </property>
         </properties>
