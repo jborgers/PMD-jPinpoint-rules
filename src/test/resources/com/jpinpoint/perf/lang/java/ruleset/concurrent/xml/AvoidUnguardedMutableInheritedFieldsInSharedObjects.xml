@@ -519,4 +519,241 @@ class ReqScopeAspect extends Base {
 }
      ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: a jakarta Filter, a Spring filter or a HandlerInterceptor is shared, also without a stereotype annotation; a plain class is not</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>11,17</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Date;
+import org.springframework.web.servlet.HandlerInterceptor;
+import jakarta.servlet.Filter;
+
+class Base {
+    protected Date date = new Date();
+}
+
+class JakartaFilter extends Base implements Filter {
+    void mutate() {
+        date.setTime(100); // bad
+    }
+}
+
+class MyInterceptor extends Base implements HandlerInterceptor {
+    void mutate() {
+        date.setTime(100); // bad
+    }
+}
+
+class PlainClass extends Base {
+    void mutate() {
+        date.setTime(100);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a javax servlet Filter is shared, also without a stereotype annotation</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Date;
+import javax.servlet.Filter;
+
+class Base {
+    protected Date date = new Date();
+}
+
+class JavaxFilter extends Base implements Filter {
+    void mutate() {
+        date.setTime(100); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a jakarta servlet is shared, mutation of an inherited field</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Date;
+import jakarta.servlet.Servlet;
+
+class Base {
+    protected Date date = new Date();
+}
+
+class MyServlet extends Base implements Servlet {
+    void mutate() {
+        date.setTime(100); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a javax servlet is shared, mutation of an inherited field</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Date;
+import javax.servlet.Servlet;
+
+class Base {
+    protected Date date = new Date();
+}
+
+class MyServlet extends Base implements Servlet {
+    void mutate() {
+        date.setTime(100); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: inherited field mutated in the lifecycle init methods of jakarta filters and servlets, they run once, like @PostConstruct</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.Date;
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterConfig;
+import jakarta.servlet.GenericServlet;
+import jakarta.servlet.ServletConfig;
+
+class FilterBase implements Filter {
+    protected Date date = new Date();
+}
+
+class FilterInit extends FilterBase {
+    public void init(FilterConfig cfg) {
+        date.setTime(100);
+    }
+}
+
+class ServletBase extends GenericServlet {
+    protected Date date = new Date();
+}
+
+class ServletInit extends ServletBase {
+    public void init(ServletConfig cfg) {
+        date.setTime(100);
+    }
+    public void init() {
+        date.setTime(100);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: inherited field mutated in the lifecycle init methods of javax filters and servlets, they run once, like @PostConstruct</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.Date;
+import javax.servlet.Filter;
+import javax.servlet.FilterConfig;
+import javax.servlet.GenericServlet;
+import javax.servlet.ServletConfig;
+
+class FilterBase implements Filter {
+    protected Date date = new Date();
+}
+
+class FilterInit extends FilterBase {
+    public void init(FilterConfig cfg) {
+        date.setTime(100);
+    }
+}
+
+class ServletBase extends GenericServlet {
+    protected Date date = new Date();
+}
+
+class ServletInit extends ServletBase {
+    public void init(ServletConfig cfg) {
+        date.setTime(100);
+    }
+    public void init() {
+        date.setTime(100);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: initFilterBean() of a GenericFilterBean, with an inherited field</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.Date;
+import org.springframework.web.filter.GenericFilterBean;
+
+class SpringBase extends GenericFilterBean {
+    protected Date date = new Date();
+}
+
+class SpringFilterInit extends SpringBase {
+    protected void initFilterBean() {
+        date.setTime(100);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: only the exact lifecycle signatures count: init(FilterConfig, String), init(String) in a servlet, init() in a filter, initFilterBean() in a plain filter, initFilterBean(String), with inherited fields</description>
+        <expected-problems>5</expected-problems>
+        <expected-linenumbers>13,19,25,35,45</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Date;
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterConfig;
+import jakarta.servlet.GenericServlet;
+import org.springframework.web.filter.GenericFilterBean;
+
+class FilterBase implements Filter {
+    protected Date date = new Date();
+}
+
+class FilterTwoParams extends FilterBase {
+    public void init(FilterConfig cfg, String x) {
+        date.setTime(100); // bad
+    }
+}
+
+class FilterInitWithoutParameters extends FilterBase {
+    public void init() {
+        date.setTime(100); // bad
+    }
+}
+
+class FilterWithInitFilterBeanName extends FilterBase {
+    protected void initFilterBean() {
+        date.setTime(100); // bad
+    }
+}
+
+class ServletBase extends GenericServlet {
+    protected Date date = new Date();
+}
+
+class ServletInitWithString extends ServletBase {
+    public void init(String x) {
+        date.setTime(100); // bad
+    }
+}
+
+class SpringBase extends GenericFilterBean {
+    protected Date date = new Date();
+}
+
+class SpringFilterWithParameter extends SpringBase {
+    protected void initFilterBean(String x) {
+        date.setTime(100); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
