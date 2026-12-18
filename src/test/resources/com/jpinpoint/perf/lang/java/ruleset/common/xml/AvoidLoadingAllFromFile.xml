@@ -84,4 +84,288 @@ class Good_Issue697 {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>one-time loading: static initializer and static field initializer, but not a static method</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>16</expected-linenumbers>
+        <code><![CDATA[
+import java.io.*;
+import java.nio.file.*;
+
+class Once {
+    static final byte[] LOGO = Files.readAllBytes(Path.of("logo.png"));
+    static final byte[] LOGO2;
+    static {
+        try {
+            LOGO2 = Files.readAllBytes(Path.of("logo.png"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static byte[] load(Path p) throws IOException {
+        return Files.readAllBytes(p); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>one-time loading: PostConstruct (jakarta and javax) and Bean methods, but not another method of the bean, and not a lambda created there: it reads on each get()</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>29,38</expected-linenumbers>
+        <code><![CDATA[
+import java.io.*;
+import java.nio.file.*;
+import java.util.function.Supplier;
+import jakarta.annotation.PostConstruct;
+import org.springframework.context.annotation.Bean;
+import org.springframework.stereotype.Service;
+
+@Service
+class Beans {
+    @PostConstruct
+    void init() throws IOException {
+        byte[] a = Files.readAllBytes(Path.of("a.bin"));
+    }
+
+    @javax.annotation.PostConstruct
+    void initJavax() throws IOException {
+        byte[] a = Files.readAllBytes(Path.of("a.bin"));
+    }
+
+    @Bean
+    byte[] data() throws IOException {
+        return Files.readAllBytes(Path.of("data.bin"));
+    }
+
+    @Bean
+    Supplier<byte[]> config() throws IOException {
+        Supplier<byte[]> s = () -> {
+            try {
+                return Files.readAllBytes(Path.of("config.bin")); // bad: on each get()
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        };
+        return s;
+    }
+
+    byte[] perRequest(Path p) throws IOException {
+        return Files.readAllBytes(p); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>one-time loading by a singleton bean: constructor, instance initializer and instance field initializer of each stereotype</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.io.*;
+import java.nio.file.*;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Controller;
+import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.RestController;
+
+@Service
+class A {
+    A() throws IOException { byte[] b = Files.readAllBytes(Path.of("a.bin")); }
+}
+
+@Component
+class B {
+    private final byte[] logo = Files.readAllBytes(Path.of("logo.png"));
+}
+
+@Controller
+class C {
+    { try { byte[] b = Files.readAllBytes(Path.of("a.bin")); } catch (IOException e) { } }
+}
+
+@Repository
+class D {
+    D() throws IOException { byte[] b = Files.readAllBytes(Path.of("a.bin")); }
+}
+
+@RestController
+class E {
+    E() throws IOException { byte[] b = Files.readAllBytes(Path.of("a.bin")); }
+}
+
+@Configuration
+class F {
+    F() throws IOException { byte[] b = Files.readAllBytes(Path.of("a.bin")); }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a constructor, initializer or field initializer of a class that is not a singleton bean is reported</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,8,12</expected-linenumbers>
+        <code><![CDATA[
+import java.io.*;
+import java.nio.file.*;
+
+class Plain {
+    private final byte[] field = Files.readAllBytes(Path.of("a.bin")); // bad
+
+    Plain() throws IOException {
+        byte[] b = Files.readAllBytes(Path.of("a.bin")); // bad
+    }
+
+    {
+        try { byte[] b = Files.readAllBytes(Path.of("a.bin")); } catch (IOException e) { } // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>keystore and certificate loading: the stream is passed directly to KeyStore.load or CertificateFactory</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>19,20</expected-linenumbers>
+        <code><![CDATA[
+import java.io.*;
+import java.nio.file.*;
+import java.security.KeyStore;
+import java.security.cert.CertificateFactory;
+
+class Tls {
+    void keyStore(Path p, char[] pw) throws Exception {
+        KeyStore ks = KeyStore.getInstance("PKCS12");
+        ks.load(new ByteArrayInputStream(Files.readAllBytes(p)), pw);
+    }
+
+    void certificates(byte[] bytes) throws Exception {
+        CertificateFactory cf = CertificateFactory.getInstance("X.509");
+        cf.generateCertificate(new ByteArrayInputStream(bytes));
+        cf.generateCertificates(new ByteArrayInputStream(bytes));
+    }
+
+    void other(Path p) throws Exception {
+        byte[] bytes = Files.readAllBytes(p); // bad
+        process(new ByteArrayInputStream(bytes)); // bad
+    }
+
+    void process(InputStream in) {}
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>code that runs later is reported: a lambda or the method of an anonymous class created in a Bean method, a static field or a constructor runs per call or per request</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>15,26,36,50</expected-linenumbers>
+        <code><![CDATA[
+import java.io.*;
+import java.nio.file.*;
+import java.util.function.Function;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+@Configuration
+class Routes {
+    @Bean
+    Function<String, byte[]> loader() {
+        return name -> {
+            try {
+                return Files.readAllBytes(Path.of(name)); // bad: per call
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        };
+    }
+
+    @Bean
+    HandlerInterceptor interceptor() {
+        return new HandlerInterceptor() {
+            public boolean preHandle(jakarta.servlet.http.HttpServletRequest r, jakarta.servlet.http.HttpServletResponse s, Object h) throws IOException {
+                byte[] a = Files.readAllBytes(Path.of("a.bin")); // bad: per request
+                return true;
+            }
+        };
+    }
+}
+
+class Util {
+    static final Function<Path, byte[]> READ = p -> {
+        try {
+            return Files.readAllBytes(p); // bad: per call
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    };
+}
+
+@Service
+class Svc {
+    private final Function<Path, String> reader;
+
+    Svc() {
+        reader = p -> {
+            try {
+                return Files.readString(p); // bad: per call
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        };
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>a nested anonymous class, enum or record is judged by its own annotations, not by the singleton bean around it</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>10,22,33</expected-linenumbers>
+        <code><![CDATA[
+import java.io.*;
+import java.nio.file.*;
+import org.springframework.stereotype.Service;
+
+@Service
+class Outer {
+    Object anonymous = new Object() {
+        {
+            try {
+                byte[] a = Files.readAllBytes(Path.of("a.bin")); // bad: the anonymous class is not a bean
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    };
+
+    enum Mode {
+        FAST;
+
+        Mode() {
+            try {
+                byte[] a = Files.readAllBytes(Path.of("a.bin")); // bad: the enum is not a bean
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    }
+
+    record Config(int x) {
+        Config(int x) {
+            this.x = x;
+            try {
+                byte[] a = Files.readAllBytes(Path.of("a.bin")); // bad: the record is not a bean
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
