@@ -411,7 +411,7 @@ public class RootController {
             (jpinpoint-rules)</description>
         <priority>1</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,data-mix-up" type="String" description="classification"/>
+            <property name="tags" value="data-mix-up,jpinpoint-rule,multi-threading" type="String" description="classification"/>
             <property name="xpath">
                 <value>
                     <![CDATA[
@@ -1802,7 +1802,7 @@ class AvoidMutableCollectionInParallelStreamForEach {
             Solution: Use '@GuardedBy' properly: use a private final lock object constructed with 'new Object()' or 'new Object[0]'; a String literal of the lock name as '@GuardedBy' argument; and use that explicit or 'this' lock with 'synchronized'; or as ReentrantLock with try-finally, or '$lock' or '$LOCK' with lombok '@Synchronized'. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,multi-threading,confusing,pitfall" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule,multi-threading,pitfall" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 (: GuardedBy argument is not a String Literal :)
