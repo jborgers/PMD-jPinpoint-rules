@@ -98,9 +98,9 @@ Every rule has a `tags` property (not `tag`) with a comma separated, alphabetica
   - `sustainability-high`: much waste per call or per request, like recreating an expensive object (`AvoidRecreatingHttpClient`, `AvoidRecreatingMessageDigests`) or unbuffered I/O.
   - `sustainability-medium`: clear waste of CPU, memory or I/O in a frequently executed path, like recompiling a pattern or leaking pooled connections.
   - `sustainability-low`: waste that depends on size or configuration, like default pool sizes or O(n) lookups.
-- The criterion is resource use (CPU, memory, I/O, energy). A rule about availability, resilience (timeouts), manageability or correctness gets no sustainability tag, even when it is tagged `performance`. Add it to `NO_SUSTAINABILITY_TAG` in `RuleTagsTest`, with the reason.
+- The criterion is resource use (CPU, memory, I/O, energy). A rule about availability, resilience (timeouts), manageability or correctness gets no sustainability tag, even when it is tagged `performance`. Add it to `NO_SUSTAINABILITY_TAG` in `RulesetConventionsTest`, with the reason.
 
-`RuleTagsTest` checks these conventions over all category files.
+`RulesetConventionsTest` checks these conventions over all category files.
 
 ### Conventions for XML unit test files
 

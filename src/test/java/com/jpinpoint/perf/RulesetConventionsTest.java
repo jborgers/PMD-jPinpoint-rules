@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -23,11 +24,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Checks the tags of the rules in the category files, which PMD IntelliJ 2.2.0+ uses for the sustainability score:
- * every rule has a {@code tags} property, every rule about resource use has a sustainability tag (or is listed as
- * deliberately without one), and a Kotlin rule has the same tags as its Java counterpart.
+ * Checks repo wide conventions of the rules in the category files (Java and Kotlin). Mainly the tags, which PMD IntelliJ 2.2.0+
+ * uses for the sustainability score: every rule has a sorted {@code tags} property, every rule about resource use has a
+ * sustainability tag (or is listed as deliberately without one), and a Kotlin rule has the same tags as its Java counterpart.
  */
-class RuleTagsTest {
+class RulesetConventionsTest {
 
     private static final Path CATEGORY_DIR = Paths.get("src/main/resources/category");
 
@@ -49,8 +50,8 @@ class RuleTagsTest {
             "AvoidFutureJoinWithoutTimeout",                 // resilience, timeout
             "AvoidHardcodedConnectionConfig",                // manageability
             "AvoidMutableCollectionInParallelStreamForEach", // correctness
-            "AvoidUnclearHttpRouteSecurity",                 // configuration not applied, availability
             "HttpClientBuilderWithoutTimeouts",              // resilience, timeout
+            "HttpClientImproperConnectionTimeouts",          // resilience, timeout
             "MDCPutWithoutRemove",                           // correctness
             "UseExplicitKeyGeneratorForCacheable"            // correctness
     );
@@ -95,6 +96,29 @@ class RuleTagsTest {
                 .map(r -> r.id() + (r.property() == null ? " has no tags property" : " has property '" + r.property() + "' instead of 'tags'"))
                 .collect(Collectors.toList());
         assertTrue(wrong.isEmpty(), "Rules without a 'tags' property:\n" + String.join("\n", wrong));
+    }
+
+    @Test
+    void tagsAreSorted() {
+        List<String> unsorted = allRules()
+                .filter(r -> !r.tags().equals(r.tags().stream().sorted().collect(Collectors.toList())))
+                .map(r -> r.id() + " " + String.join(",", r.tags()))
+                .collect(Collectors.toList());
+        assertTrue(unsorted.isEmpty(), "Rules with tags that are not sorted alphabetically:\n" + String.join("\n", unsorted));
+    }
+
+    /**
+     * The sonar-pmd plugin treats a rule with a name that contains "test" or "junit" (case-insensitive) as a rule
+     * for test sources only, unless it has the {@code main-sources} tag. Then our rule would silently not run on main code.
+     */
+    @Test
+    void ruleNameDoesNotMakeItATestRuleInSonar() {
+        Pattern testName = Pattern.compile("test|junit", Pattern.CASE_INSENSITIVE);
+        List<String> wrong = allRules()
+                .filter(r -> testName.matcher(r.name()).find() && !r.tags().contains("main-sources"))
+                .map(RuleTags::id)
+                .collect(Collectors.toList());
+        assertTrue(wrong.isEmpty(), "Rule names that Sonar treats as test-only rules, rename or add the 'main-sources' tag:\n" + String.join("\n", wrong));
     }
 
     @Test
