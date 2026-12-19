@@ -844,4 +844,53 @@ class AllAtomicMethods {
         ]]></code>
     </test-code>
 
+    <test-code>
+        <description>a nested named class, enum or record in an anonymous class is not constructed with it: not a side effect; a nested anonymous class in a field initializer is</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>13,28</expected-linenumbers>
+        <code><![CDATA[
+import java.util.Iterator;
+import org.slf4j.Logger;
+
+class NestedClasses {
+    private Logger log;
+
+    void nestedNamedClass(Iterator<String> it) {
+        Object arg = new Object() {
+            class Later {
+                String first = it.next();
+            }
+        };
+        log.info("{}", arg); // bad: Later is never constructed
+    }
+
+    void nestedEnumAndRecord(Iterator<String> it) {
+        Object arg = new Object() {
+            enum Mode {
+                FAST;
+
+                final String first = it.next();
+            }
+
+            record Pair(String a) {
+                static String b = it.next();
+            }
+        };
+        log.info("{}", arg); // bad
+    }
+
+    void nestedAnonymousClass(Iterator<String> it) {
+        Object arg = new Object() {
+            private final Object inner = new Object() {
+                {
+                    it.next();
+                }
+            };
+        };
+        log.info("{}", arg);
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>

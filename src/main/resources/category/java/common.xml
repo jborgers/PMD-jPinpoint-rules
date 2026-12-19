@@ -1052,7 +1052,7 @@ public void process(ConsumerRecord consRecord) {
         (: nothing is created for a literal or compile time constant initializer :)
         [not(*[2][@CompileTimeConstant = true() or self::NullLiteral])]
         (: an initializer with a side effect can not be moved into an if, it would change the behavior, e.g. next() of an iterator.
-           Only what runs during the initialization counts: the body of a lambda or an anonymous class created there runs later. :)
+           Only what runs during the initialization counts: the body of a lambda, a method or a nested named class, enum or record created there runs later, an initializer of an anonymous class does not. :)
         [let $init := *[2] return not($init/descendant-or-self::*[
             (self::UnaryExpression and @Operator = ('++', '--'))
             or (self::MethodCall and (
@@ -1074,7 +1074,7 @@ public void process(ConsumerRecord consRecord) {
                 or pmd-java:matchesSig('java.util.concurrent.atomic.AtomicLong#addAndGet(_)')
                 or pmd-java:matchesSig('java.util.concurrent.atomic.AtomicLong#getAndAdd(_)')
             ))
-        ][not(ancestor::*[self::LambdaExpression or self::MethodDeclaration][exists(ancestor-or-self::* intersect $init)])])
+        ][not(ancestor::*[self::LambdaExpression or self::MethodDeclaration or self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration][exists(ancestor-or-self::* intersect $init)])])
         ]/VariableId/@Name]
      (: and it is not used in a return :)
      [not (@Name = ancestor::MethodDeclaration//VariableAccess[not(ancestor::MethodCall[@MethodName=('trace','debug','info')])]/@Name)]
