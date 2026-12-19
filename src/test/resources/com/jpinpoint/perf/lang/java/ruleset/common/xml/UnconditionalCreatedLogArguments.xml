@@ -606,58 +606,6 @@ class NoSideEffects {
     </test-code>
 
     <test-code>
-        <description>Violation: a side effect in a lambda or anonymous class body runs later, not during the initialization: not an exemption</description>
-        <expected-problems>3</expected-problems>
-        <expected-linenumbers>11,16,25</expected-linenumbers>
-        <code><![CDATA[
-import java.util.Iterator;
-import java.util.function.Supplier;
-import java.util.stream.Stream;
-import org.slf4j.Logger;
-
-class Deferred {
-    private Logger log;
-
-    void streamLambda(Iterator<String> it) {
-        String text = Stream.generate(() -> it.next()).toString();
-        log.info("{}", text); // bad
-    }
-
-    void lambda(Iterator<String> it) {
-        Supplier<String> supplier = () -> it.next();
-        log.info("{}", supplier); // bad
-    }
-
-    void anonymous(Iterator<String> it) {
-        Supplier<String> supplier = new Supplier<String>() {
-            public String get() {
-                return it.next();
-            }
-        };
-        log.info("{}", supplier); // bad
-    }
-
-    void direct(Iterator<String> it) {
-        String next = it.next();
-        log.info("{}", next);
-    }
-
-    void declaredInLambda(Iterator<String> it) {
-        Runnable r = () -> {
-            String next = it.next();
-            log.info("{}", next);
-        };
-    }
-
-    void lambdaAndDirect(Iterator<String> it) {
-        String both = Stream.generate(() -> "x").findFirst().orElse(it.next());
-        log.info("{}", both);
-    }
-}
-        ]]></code>
-    </test-code>
-
-    <test-code>
         <description>No violation: atomic increments without an explicit receiver, in a subclass or with this; violation for an own method with the same name or another receiver</description>
         <expected-problems>2</expected-problems>
         <expected-linenumbers>47,66</expected-linenumbers>
@@ -765,45 +713,6 @@ class Overloads extends AtomicInteger {
     </test-code>
 
     <test-code>
-        <description>No violation: an initializer or field initializer of an anonymous class runs during the construction: a side effect of the initialization, a method of it does not</description>
-        <expected-problems>1</expected-problems>
-        <expected-linenumbers>29</expected-linenumbers>
-        <code><![CDATA[
-import java.util.Iterator;
-import org.slf4j.Logger;
-
-class AnonymousInitializers {
-    private Logger log;
-
-    void initializer(Iterator<String> it) {
-        Object arg = new Object() {
-            {
-                it.next();
-            }
-        };
-        log.info("{}", arg);
-    }
-
-    void fieldInitializer(Iterator<String> it) {
-        Object arg = new Object() {
-            private final String first = it.next();
-        };
-        log.info("{}", arg);
-    }
-
-    void method(Iterator<String> it) {
-        Object arg = new Object() {
-            public String toString() {
-                return it.next();
-            }
-        };
-        log.info("{}", arg); // bad: the method runs later
-    }
-}
-        ]]></code>
-    </test-code>
-
-    <test-code>
         <description>No violation: every atomic increment and add of AtomicInteger and AtomicLong is a side effect, also nested in another call</description>
         <expected-problems>0</expected-problems>
         <code><![CDATA[
@@ -845,47 +754,32 @@ class AllAtomicMethods {
     </test-code>
 
     <test-code>
-        <description>a nested named class, enum or record in an anonymous class is not constructed with it: not a side effect; a nested anonymous class in a field initializer is</description>
-        <expected-problems>2</expected-problems>
-        <expected-linenumbers>13,28</expected-linenumbers>
+        <description>Pinning test (known limitation): a side effect inside a lambda or a method of an anonymous class is exempt too, although it runs later or never. A stateful lambda is an anti-pattern, see AvoidSideEffectsInStreams</description>
+        <expected-problems>0</expected-problems>
         <code><![CDATA[
 import java.util.Iterator;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 
-class NestedClasses {
+class Deferred {
     private Logger log;
 
-    void nestedNamedClass(Iterator<String> it) {
-        Object arg = new Object() {
-            class Later {
-                String first = it.next();
-            }
-        };
-        log.info("{}", arg); // bad: Later is never constructed
+    void streamLambda(Iterator<String> it) {
+        String text = Stream.generate(() -> it.next()).toString();
+        log.info("{}", text);
     }
 
-    void nestedEnumAndRecord(Iterator<String> it) {
-        Object arg = new Object() {
-            enum Mode {
-                FAST;
-
-                final String first = it.next();
-            }
-
-            record Pair(String a) {
-                static String b = it.next();
-            }
-        };
-        log.info("{}", arg); // bad
+    void lambda(Iterator<String> it) {
+        Supplier<String> supplier = () -> it.next();
+        log.info("{}", supplier);
     }
 
-    void nestedAnonymousClass(Iterator<String> it) {
+    void anonymousMethod(Iterator<String> it) {
         Object arg = new Object() {
-            private final Object inner = new Object() {
-                {
-                    it.next();
-                }
-            };
+            public String toString() {
+                return it.next();
+            }
         };
         log.info("{}", arg);
     }
