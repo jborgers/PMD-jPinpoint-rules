@@ -6982,7 +6982,7 @@ public ConnectionProvider connectionProviderGood() {
             Solution: Since ObjectMapper/JsonMapper objects are thread-safe after configuration in one thread, they can
             be shared afterward between requests and reused. So, reuse created instances, from a static field.
             This includes Jackson 3 (tools.jackson), ObjectMapper.copy() and the Spring Jackson2ObjectMapperBuilder.build().
-            Classes annotated with @Configuration, @ConfigurationProperties, @AutoConfiguration, @SpringBootApplication or @TestConfiguration are not reported: they run once.
+            Methods annotated with @Bean or @PostConstruct, and methods in a @Configuration class, are not reported: they run once.
             (jpinpoint-rules)
         </description>
         <priority>2</priority>
@@ -6992,13 +6992,13 @@ public ConnectionProvider connectionProviderGood() {
                 <value><![CDATA[
 (: ObjectMapper constructor called in a method :)
 //MethodDeclaration//ConstructorCall[(pmd-java:typeIs('com.fasterxml.jackson.databind.ObjectMapper') or pmd-java:typeIs('tools.jackson.databind.ObjectMapper')) and
-    (: configuration is assumed to be called only once, also for the Spring Boot variants, which are not meta-annotation matched :)
-    not(ancestor::ClassDeclaration[1][
-        pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')
-        or pmd-java:hasAnnotation('org.springframework.boot.context.properties.ConfigurationProperties')
-        or pmd-java:hasAnnotation('org.springframework.boot.autoconfigure.AutoConfiguration')
-        or pmd-java:hasAnnotation('org.springframework.boot.autoconfigure.SpringBootApplication')
-        or pmd-java:hasAnnotation('org.springframework.boot.test.context.TestConfiguration')])
+    (: configuration is assumed to be called only once :)
+    not(ancestor::ClassDeclaration[1][pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')])
+    (: a bean method and an init method run once for a bean :)
+    and not(ancestor::MethodDeclaration[1][
+        pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')
+        or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')
+        or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
 ],
 (: a violation for both builder() and build() method because both can be expensive :)
 //MethodDeclaration//MethodCall[(pmd-java:matchesSig('com.fasterxml.jackson.databind.json.JsonMapper#builder()') or pmd-java:matchesSig('com.fasterxml.jackson.databind.cfg.MapperBuilder#build()')
@@ -7007,13 +7007,13 @@ public ConnectionProvider connectionProviderGood() {
     (: a copy of an existing mapper, the Spring builder :)
     or pmd-java:matchesSig('com.fasterxml.jackson.databind.ObjectMapper#copy()')
     or pmd-java:matchesSig('org.springframework.http.converter.json.Jackson2ObjectMapperBuilder#build()')) and
-    (: configuration is assumed to be called only once, also for the Spring Boot variants, which are not meta-annotation matched :)
-    not(ancestor::ClassDeclaration[1][
-        pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')
-        or pmd-java:hasAnnotation('org.springframework.boot.context.properties.ConfigurationProperties')
-        or pmd-java:hasAnnotation('org.springframework.boot.autoconfigure.AutoConfiguration')
-        or pmd-java:hasAnnotation('org.springframework.boot.autoconfigure.SpringBootApplication')
-        or pmd-java:hasAnnotation('org.springframework.boot.test.context.TestConfiguration')])
+    (: configuration is assumed to be called only once :)
+    not(ancestor::ClassDeclaration[1][pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')])
+    (: a bean method and an init method run once for a bean :)
+    and not(ancestor::MethodDeclaration[1][
+        pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')
+        or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')
+        or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
 ]
         ]]></value>
             </property>

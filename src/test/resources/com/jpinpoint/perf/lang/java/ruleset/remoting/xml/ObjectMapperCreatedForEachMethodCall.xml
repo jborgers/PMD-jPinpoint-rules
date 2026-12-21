@@ -172,68 +172,96 @@ class CopyAndSpringBuilder {
     </test-code>
 
     <test-code>
-        <description>No violation: configuration classes run once: ConfigurationProperties, AutoConfiguration, SpringBootApplication and TestConfiguration, like Configuration, for the constructor and the builder. Violation in a plain component</description>
-        <expected-problems>3</expected-problems>
-        <expected-linenumbers>65,69,69</expected-linenumbers>
+        <description>No violation: a @Bean method and a PostConstruct method run once, also in a properties class</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import jakarta.annotation.PostConstruct;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.stereotype.Component;
+
+@Component
+class BeanMethods {
+    @Bean
+    ObjectMapper mapper() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    JsonMapper jsonMapper() {
+        return JsonMapper.builder().build();
+    }
+}
+
+@ConfigurationProperties("app")
+class InitMethods {
+    private String json;
+
+    @PostConstruct
+    void parse() {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonMapper jsonMapper = JsonMapper.builder().build();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: a javax PostConstruct method runs once</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import javax.annotation.PostConstruct;
+import org.springframework.stereotype.Component;
+
+@Component
+class LegacyInitMethod {
+    @PostConstruct
+    void parse() {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonMapper jsonMapper = JsonMapper.builder().build();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: an ordinary method in a properties, auto configuration, application or component class is called many times</description>
+        <expected-problems>6</expected-problems>
+        <expected-linenumbers>11,15,15,22,29,36</expected-linenumbers>
         <code><![CDATA[
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
 
 @ConfigurationProperties("app")
 class Properties {
-    @Bean
-    ObjectMapper mapper() {
-        return new ObjectMapper();
+    ObjectMapper parsed() {
+        return new ObjectMapper(); // bad: a method called by the application, many times
     }
 
-    @Bean
-    JsonMapper jsonMapper() {
-        return JsonMapper.builder().build();
+    JsonMapper json() {
+        return JsonMapper.builder().build(); // bad 2x
     }
 }
 
 @AutoConfiguration
 class Auto {
-    @Bean
     ObjectMapper mapper() {
-        return new ObjectMapper();
-    }
-
-    @Bean
-    JsonMapper jsonMapper() {
-        return JsonMapper.builder().build();
+        return new ObjectMapper(); // bad
     }
 }
 
 @SpringBootApplication
 class Application {
-    @Bean
     ObjectMapper mapper() {
-        return new ObjectMapper();
-    }
-
-    @Bean
-    JsonMapper jsonMapper() {
-        return JsonMapper.builder().build();
-    }
-}
-
-@TestConfiguration
-class TestConfig {
-    @Bean
-    ObjectMapper mapper() {
-        return new ObjectMapper();
-    }
-
-    @Bean
-    JsonMapper jsonMapper() {
-        return JsonMapper.builder().build();
+        return new ObjectMapper(); // bad
     }
 }
 
@@ -242,9 +270,67 @@ class Plain {
     ObjectMapper mapper() {
         return new ObjectMapper(); // bad
     }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a setter called once by the properties binder is reported, as the rule cannot tell it from other methods</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>9</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties("app")
+class Binding {
+    private ObjectMapper mapper;
+
+    void setJson(String json) {
+        this.mapper = new ObjectMapper(); // bad: runs once when the properties are bound, a known limitation
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: methods in a Configuration class run once</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+class Config {
+    ObjectMapper mapper() {
+        return new ObjectMapper();
+    }
 
     JsonMapper jsonMapper() {
-        return JsonMapper.builder().build(); // bad 2x
+        return JsonMapper.builder().build();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: an ordinary method of an anonymous class in a bean method is not the bean method</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>10</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.function.Supplier;
+import org.springframework.context.annotation.Bean;
+
+class Nested {
+    @Bean
+    Supplier<ObjectMapper> supplier() {
+        return new Supplier<>() {
+            public ObjectMapper get() {
+                return new ObjectMapper(); // bad: a method of an anonymous class runs on each get
+            }
+        };
     }
 }
         ]]></code>
