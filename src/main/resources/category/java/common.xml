@@ -57,7 +57,7 @@ public class CDIStuff {
             (jpinpoint-rules)</description>
         <priority>3</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,bad-practice" type="String" description="classification"/>
+            <property name="tags" value="bad-practice,jpinpoint-rule" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ClassDeclaration[@Interface=true()]/ClassBody/FieldDeclaration
@@ -1475,7 +1475,7 @@ class Bad1 {
             Solution: Use the same fields in hashCode as are used in equals. (jpinpoint-rules)</description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance" type="String" description="classification"/>
+            <property name="tags" value="jpinpoint-rule,performance,sustainability-low" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //FieldDeclaration/VariableDeclarator[
@@ -1765,7 +1765,7 @@ Set<YourEnumType> set = EnumSet.allOf(YourEnumType.class);
         </description>
         <priority>4</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,confusing" type="String" description="classification"/>
+            <property name="tags" value="confusing,jpinpoint-rule" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ClassDeclaration/ModifierList/Annotation
@@ -2372,7 +2372,7 @@ class Foo {
 ]/ModifierList/Annotation[1]
                 ]]></value>
             </property>
-            <property name="tags" value="jpinpoint-rule,correctness" type="String" description="classification"/>
+            <property name="tags" value="correctness,jpinpoint-rule" type="String" description="classification"/>
         </properties>
         <example>
             <![CDATA[
@@ -2547,7 +2547,7 @@ class IterationsBetter {
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,sustainability-medium,cpu" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //MethodCall[
@@ -2611,7 +2611,7 @@ public class GoodPerson implements Comparable<Person> {
         </description>
         <priority>2</priority>
         <properties>
-            <property name="tags" value="jpinpoint-rule,performance,sustainability-medium,cpu,memory" type="String" description="classification"/>
+            <property name="tags" value="cpu,jpinpoint-rule,memory,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
 //ImportDeclaration[starts-with(@PackageName, 'org.joda.time')][1]
