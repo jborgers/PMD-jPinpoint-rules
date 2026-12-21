@@ -2076,7 +2076,7 @@ MDC.remove("UserId");
 **Problem:** Creation of a log argument with a toString or other operation(s) may be expensive, while depending on the log level, the result may not be used.     
 **Solution:** Create the log argument conditionally on the log level, within an if statement. For just 'obj.toString()', just pass 'obj' to the log method and leave it to SLF4J to call toString() only if needed. See IL02 for a nice solution using a lambda.   
 **Rule name:** UnconditionalCreatedLogArguments   
-**Note:** If creation of the log argument has side effects, the rule may show a false positive.
+**Note:** A variable with a literal or constant initializer is not reported. An initializer with a known side effect is not reported either, because moving it into an if would change the behavior: `++` and `--`, `Iterator.next()`, `Enumeration.nextElement()`, `Queue.poll()`, `Deque.pop()` and the increment and add methods of `AtomicInteger` and `AtomicLong`. If creation of the log argument has other side effects, the rule may show a false positive. Limitation: a side effect inside a lambda or anonymous class counts too, although it runs later; a stateful lambda is an anti-pattern. An unqualified atomic call in a subclass of `AtomicInteger` or `AtomicLong` counts too.  
 
 #### IL07
 

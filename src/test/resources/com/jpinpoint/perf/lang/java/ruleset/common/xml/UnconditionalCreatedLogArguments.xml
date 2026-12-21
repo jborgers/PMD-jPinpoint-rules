@@ -483,4 +483,308 @@ class Issue569_Inner {
 }
 ]]></code>
     </test-code>
+    <test-code>
+        <description>No violation: a variable with a literal or compile time constant initializer creates nothing expensive</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.Logger;
+
+class Constants {
+    private static final String NAME = "name";
+    private Logger log;
+
+    void a(String s) {
+        int n = 0;
+        String t = "x";
+        boolean b = true;
+        char c = 'c';
+        String u = NAME + "suffix";
+        String nothing = null;
+        log.info("A {}: {} {} {} {} {} {}", n++, t, b, c, u, nothing, s);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: a variable with a non constant initializer is still reported next to variables with literals</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>9,14</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.Logger;
+
+class Mixed {
+    private Logger log;
+
+    void a(Object o) {
+        int n = 0;
+        String t = o.toString();
+        log.info("A {} {}", n, t); // bad
+    }
+
+    void b(String x) {
+        String t = "x" + x;
+        log.info("B {}", t); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: an initializer with a side effect can not be moved into an if: next, poll, pop, nextElement, atomic increments, ++</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.slf4j.Logger;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+class SideEffects {
+    private Logger log;
+    private int n;
+
+    void a(Enumeration<String> e, Iterator<String> it, Queue<String> q, Deque<String> d) {
+        while (e.hasMoreElements()) {
+            String alias = e.nextElement();
+            log.info("House alias {}: {}", n++, alias);
+        }
+        String next = it.next();
+        String polled = q.poll();
+        String popped = d.pop();
+        log.info("B {} {} {}", next, polled, popped);
+    }
+
+    void b(AtomicInteger i, AtomicLong l) {
+        int v = i.incrementAndGet();
+        long w = l.getAndAdd(2);
+        int x = n++;
+        int y = --n;
+        String chained = ("" + i.getAndIncrement()).trim();
+        log.info("C {} {} {} {} {}", v, w, x, y, chained);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: a method on the same types that has no side effect is still reported</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>10,15,20,29</expected-linenumbers>
+        <code><![CDATA[
+import org.slf4j.Logger;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+class NoSideEffects {
+    private Logger log;
+
+    void a(Iterator<String> it, Queue<String> q, AtomicInteger i) {
+        String s = q.toString();
+        log.info("A {}", s); // bad
+    }
+
+    void b(AtomicInteger i) {
+        String s = i.toString();
+        log.info("B {}", s); // bad
+    }
+
+    void c(List<String> list) {
+        String s = list.toString();
+        log.info("C {}", s); // bad
+    }
+
+    static class Total {
+        int addAndGet(int v) { return v; }
+    }
+
+    void d(Total total) {
+        int v = total.addAndGet(1);
+        log.info("D {}", v); // bad, only the atomic types have a side effect
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: atomic increments without an explicit receiver, in a subclass or with this; violation for an own method with the same name or another receiver</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>47,66</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import org.slf4j.Logger;
+
+class Counter extends AtomicInteger {
+    private Logger log;
+
+    void unqualified() {
+        int value = incrementAndGet();
+        int more = addAndGet(2);
+        log.info("{} {}", value, more);
+    }
+
+    void withThis() {
+        int value = this.decrementAndGet();
+        log.info("{}", value);
+    }
+}
+
+class LongCounter extends AtomicLong {
+    private Logger log;
+
+    void unqualified() {
+        long value = incrementAndGet();
+        log.info("{}", value);
+    }
+}
+
+class Anonymous {
+    private Logger log;
+
+    Object create() {
+        return new AtomicInteger() {
+            void count() {
+                int value = incrementAndGet();
+                log.info("{}", value);
+            }
+        };
+    }
+}
+
+class OtherReceiver extends AtomicInteger {
+    private Logger log;
+
+    void other(AtomicInteger other, Other o) {
+        int value = o.incrementAndGet();
+        log.info("{}", value); // bad: the receiver is not an atomic
+    }
+
+    static class Other {
+        int incrementAndGet() {
+            return 1;
+        }
+    }
+}
+
+class OwnMethod {
+    private Logger log;
+
+    int incrementAndGet() {
+        return 1;
+    }
+
+    void own() {
+        int value = incrementAndGet();
+        log.info("{}", value); // bad: not an atomic
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Violation: an overload on an atomic subclass with other parameters, or other types, is no atomic increment</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>17,19</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+
+class Overloads extends AtomicInteger {
+    private Logger log;
+
+    String incrementAndGet(String s) {
+        return s.toUpperCase();
+    }
+
+    int addAndGet(String s, int more) {
+        return more;
+    }
+
+    void overloads() {
+        String upper = incrementAndGet("a");
+        log.info("{}", upper); // bad: no side effect
+        int more = addAndGet("a", 1);
+        log.info("{}", more); // bad
+        int real = incrementAndGet();
+        log.info("{}", real);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: every atomic increment and add of AtomicInteger and AtomicLong is a side effect, also nested in another call</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import org.slf4j.Logger;
+
+class AllAtomicMethods {
+    private Logger log;
+
+    void all(AtomicInteger integer, AtomicLong wide) {
+        String i0 = String.valueOf(integer.incrementAndGet());
+        log.info("{}", i0);
+        String i1 = String.valueOf(integer.getAndIncrement());
+        log.info("{}", i1);
+        String i2 = String.valueOf(integer.decrementAndGet());
+        log.info("{}", i2);
+        String i3 = String.valueOf(integer.getAndDecrement());
+        log.info("{}", i3);
+        String i4 = String.valueOf(integer.addAndGet(1));
+        log.info("{}", i4);
+        String i5 = String.valueOf(integer.getAndAdd(1));
+        log.info("{}", i5);
+        String l0 = String.valueOf(wide.incrementAndGet());
+        log.info("{}", l0);
+        String l1 = String.valueOf(wide.getAndIncrement());
+        log.info("{}", l1);
+        String l2 = String.valueOf(wide.decrementAndGet());
+        log.info("{}", l2);
+        String l3 = String.valueOf(wide.getAndDecrement());
+        log.info("{}", l3);
+        String l4 = String.valueOf(wide.addAndGet(1L));
+        log.info("{}", l4);
+        String l5 = String.valueOf(wide.getAndAdd(1L));
+        log.info("{}", l5);
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a side effect inside a lambda or a method of an anonymous class is exempt too, although it runs later or never. A stateful lambda is an anti-pattern, see AvoidSideEffectsInStreams</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.Iterator;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import org.slf4j.Logger;
+
+class Deferred {
+    private Logger log;
+
+    void streamLambda(Iterator<String> it) {
+        String text = Stream.generate(() -> it.next()).toString();
+        log.info("{}", text);
+    }
+
+    void lambda(Iterator<String> it) {
+        Supplier<String> supplier = () -> it.next();
+        log.info("{}", supplier);
+    }
+
+    void anonymousMethod(Iterator<String> it) {
+        Object arg = new Object() {
+            public String toString() {
+                return it.next();
+            }
+        };
+        log.info("{}", arg);
+    }
+}
+        ]]></code>
+    </test-code>
+
 </test-data>
