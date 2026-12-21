@@ -1803,6 +1803,7 @@ Improper use of JSON and remoting
 **Solution:** Since Jackson's ObjectMapper/JsonMapper objects are [thread-safe after configuration](https://github.com/FasterXML/jackson-databind/wiki/JacksonFeatures) in one thread, 
 they can be shared afterwards between requests and reused. So, an option is to reuse created and configured instances, from a static field. 
 Better is using and sharing ObjectReaders and ObjectWriters created from ObjectMapper since they are immutable and therefore guaranteed to be thread-safe.
+**Note:** Also reported: Jackson 3 (`tools.jackson`) `ObjectMapper` and `JsonMapper.builder()`, `ObjectMapper.copy()` and the Spring `Jackson2ObjectMapperBuilder.build()`. Classes annotated with `@Configuration`, `@ConfigurationProperties`, `@AutoConfiguration`, `@SpringBootApplication` or `@TestConfiguration` are not reported, because they run once.
 **Rule name:** ObjectMapperCreatedForEachMethodCall
 
 #### IUOJAR02

@@ -100,4 +100,153 @@ class BankSpringRootConfig {
 }
      ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Jackson 3 (tools.jackson) ObjectMapper and JsonMapper.builder().build() creation is expensive, instances should be reused</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>11,15,15</expected-linenumbers>
+        <code><![CDATA[
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+class Jackson3 {
+    private static final ObjectMapper SHARED = new ObjectMapper();
+    private static final JsonMapper SHARED_JSON = JsonMapper.builder().build();
+
+    String constructor(Object o) {
+        return new ObjectMapper().writeValueAsString(o); // bad
+    }
+
+    JsonMapper builder() {
+        return JsonMapper.builder().build(); // bad 2x
+    }
+
+    String shared(Object o) {
+        return SHARED.writeValueAsString(o);
+    }
+}
+
+@Configuration
+class Jackson3Config {
+    @Bean
+    JsonMapper jsonMapper() {
+        return JsonMapper.builder().build();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>ObjectMapper.copy() and the Spring Jackson2ObjectMapperBuilder.build() create a new mapper for each call</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>10,14,19</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+
+class CopyAndSpringBuilder {
+    private static final ObjectMapper SHARED = new ObjectMapper();
+    private static final ObjectMapper SHARED_COPY = SHARED.copy();
+    private static final ObjectMapper SHARED_SPRING = Jackson2ObjectMapperBuilder.json().build();
+
+    ObjectMapper copy(ObjectMapper shared) {
+        return shared.copy(); // bad
+    }
+
+    ObjectMapper spring() {
+        return Jackson2ObjectMapperBuilder.json().build(); // bad
+    }
+
+    ObjectMapper springField() {
+        Jackson2ObjectMapperBuilder builder = Jackson2ObjectMapperBuilder.json();
+        return builder.build(); // bad
+    }
+
+    ObjectMapper reuse() {
+        return SHARED;
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>No violation: configuration classes run once: ConfigurationProperties, AutoConfiguration, SpringBootApplication and TestConfiguration, like Configuration, for the constructor and the builder. Violation in a plain component</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>65,69,69</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.stereotype.Component;
+
+@ConfigurationProperties("app")
+class Properties {
+    @Bean
+    ObjectMapper mapper() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    JsonMapper jsonMapper() {
+        return JsonMapper.builder().build();
+    }
+}
+
+@AutoConfiguration
+class Auto {
+    @Bean
+    ObjectMapper mapper() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    JsonMapper jsonMapper() {
+        return JsonMapper.builder().build();
+    }
+}
+
+@SpringBootApplication
+class Application {
+    @Bean
+    ObjectMapper mapper() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    JsonMapper jsonMapper() {
+        return JsonMapper.builder().build();
+    }
+}
+
+@TestConfiguration
+class TestConfig {
+    @Bean
+    ObjectMapper mapper() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    JsonMapper jsonMapper() {
+        return JsonMapper.builder().build();
+    }
+}
+
+@Component
+class Plain {
+    ObjectMapper mapper() {
+        return new ObjectMapper(); // bad
+    }
+
+    JsonMapper jsonMapper() {
+        return JsonMapper.builder().build(); // bad 2x
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>

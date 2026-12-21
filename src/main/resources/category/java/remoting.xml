@@ -94,6 +94,8 @@ class Good {
             &#13;
             Solution: Since ObjectMapper/JsonMapper objects are thread-safe after configuration in one thread, they can
             be shared afterward between requests and reused. So, reuse created instances, from a static field.
+            This includes Jackson 3 (tools.jackson), ObjectMapper.copy() and the Spring Jackson2ObjectMapperBuilder.build().
+            Classes annotated with @Configuration, @ConfigurationProperties, @AutoConfiguration, @SpringBootApplication or @TestConfiguration are not reported: they run once.
             (jpinpoint-rules)
         </description>
         <priority>2</priority>
@@ -102,14 +104,29 @@ class Good {
             <property name="xpath">
                 <value><![CDATA[
 (: ObjectMapper constructor called in a method :)
-//MethodDeclaration//ConstructorCall[(pmd-java:typeIs('com.fasterxml.jackson.databind.ObjectMapper')) and
-    (: configuration is assumed to be called only once :)
-    not(ancestor::ClassDeclaration[1][(pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration'))])
+//MethodDeclaration//ConstructorCall[(pmd-java:typeIs('com.fasterxml.jackson.databind.ObjectMapper') or pmd-java:typeIs('tools.jackson.databind.ObjectMapper')) and
+    (: configuration is assumed to be called only once, also for the Spring Boot variants, which are not meta-annotation matched :)
+    not(ancestor::ClassDeclaration[1][
+        pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')
+        or pmd-java:hasAnnotation('org.springframework.boot.context.properties.ConfigurationProperties')
+        or pmd-java:hasAnnotation('org.springframework.boot.autoconfigure.AutoConfiguration')
+        or pmd-java:hasAnnotation('org.springframework.boot.autoconfigure.SpringBootApplication')
+        or pmd-java:hasAnnotation('org.springframework.boot.test.context.TestConfiguration')])
 ],
 (: a violation for both builder() and build() method because both can be expensive :)
-//MethodDeclaration//MethodCall[(pmd-java:matchesSig('com.fasterxml.jackson.databind.json.JsonMapper#builder()') or pmd-java:matchesSig('com.fasterxml.jackson.databind.cfg.MapperBuilder#build()')) and
-    (: configuration is assumed to be called only once :)
-    not(ancestor::ClassDeclaration[1][(pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration'))])
+//MethodDeclaration//MethodCall[(pmd-java:matchesSig('com.fasterxml.jackson.databind.json.JsonMapper#builder()') or pmd-java:matchesSig('com.fasterxml.jackson.databind.cfg.MapperBuilder#build()')
+    (: Jackson 3, package tools.jackson :)
+    or pmd-java:matchesSig('tools.jackson.databind.json.JsonMapper#builder()') or pmd-java:matchesSig('tools.jackson.databind.cfg.MapperBuilder#build()')
+    (: a copy of an existing mapper, the Spring builder :)
+    or pmd-java:matchesSig('com.fasterxml.jackson.databind.ObjectMapper#copy()')
+    or pmd-java:matchesSig('org.springframework.http.converter.json.Jackson2ObjectMapperBuilder#build()')) and
+    (: configuration is assumed to be called only once, also for the Spring Boot variants, which are not meta-annotation matched :)
+    not(ancestor::ClassDeclaration[1][
+        pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')
+        or pmd-java:hasAnnotation('org.springframework.boot.context.properties.ConfigurationProperties')
+        or pmd-java:hasAnnotation('org.springframework.boot.autoconfigure.AutoConfiguration')
+        or pmd-java:hasAnnotation('org.springframework.boot.autoconfigure.SpringBootApplication')
+        or pmd-java:hasAnnotation('org.springframework.boot.test.context.TestConfiguration')])
 ]
         ]]></value>
             </property>
