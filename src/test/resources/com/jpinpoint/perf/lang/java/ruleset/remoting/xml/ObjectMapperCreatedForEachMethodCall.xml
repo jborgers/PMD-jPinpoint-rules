@@ -335,4 +335,36 @@ class Nested {
 }
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Violation: a lambda in a bean or init method runs when it is called, not once for the bean</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>12,17,17,22</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.util.function.Supplier;
+import javax.annotation.PostConstruct;
+import org.springframework.context.annotation.Bean;
+import org.springframework.stereotype.Component;
+
+@Component
+class LambdaInBeanMethod {
+    @Bean
+    Supplier<ObjectMapper> supplier() {
+        return () -> new ObjectMapper(); // bad: the lambda runs on each get
+    }
+
+    @Bean
+    Supplier<JsonMapper> jsonSupplier() {
+        return () -> JsonMapper.builder().build(); // bad 2x
+    }
+
+    @PostConstruct
+    void init() {
+        Supplier<ObjectMapper> supplier = () -> new ObjectMapper(); // bad
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>

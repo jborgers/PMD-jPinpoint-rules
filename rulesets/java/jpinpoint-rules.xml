@@ -6982,7 +6982,7 @@ public ConnectionProvider connectionProviderGood() {
             Solution: Since ObjectMapper/JsonMapper objects are thread-safe after configuration in one thread, they can
             be shared afterward between requests and reused. So, reuse created instances, from a static field.
             This includes Jackson 3 (tools.jackson), ObjectMapper.copy() and the Spring Jackson2ObjectMapperBuilder.build().
-            Methods annotated with @Bean or @PostConstruct, and methods in a @Configuration class, are not reported: they run once.
+            Methods annotated with @Bean or @PostConstruct, and methods in a @Configuration class, are not reported: they run once. A lambda in such a method is reported.
             (jpinpoint-rules)
         </description>
         <priority>2</priority>
@@ -6994,8 +6994,8 @@ public ConnectionProvider connectionProviderGood() {
 //MethodDeclaration//ConstructorCall[(pmd-java:typeIs('com.fasterxml.jackson.databind.ObjectMapper') or pmd-java:typeIs('tools.jackson.databind.ObjectMapper')) and
     (: configuration is assumed to be called only once :)
     not(ancestor::ClassDeclaration[1][pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')])
-    (: a bean method and an init method run once for a bean :)
-    and not(ancestor::MethodDeclaration[1][
+    (: a bean method and an init method run once for a bean, a lambda or method in it does not :)
+    and not(ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][
         pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')
         or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')
         or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
@@ -7009,8 +7009,8 @@ public ConnectionProvider connectionProviderGood() {
     or pmd-java:matchesSig('org.springframework.http.converter.json.Jackson2ObjectMapperBuilder#build()')) and
     (: configuration is assumed to be called only once :)
     not(ancestor::ClassDeclaration[1][pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')])
-    (: a bean method and an init method run once for a bean :)
-    and not(ancestor::MethodDeclaration[1][
+    (: a bean method and an init method run once for a bean, a lambda or method in it does not :)
+    and not(ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][
         pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')
         or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')
         or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
