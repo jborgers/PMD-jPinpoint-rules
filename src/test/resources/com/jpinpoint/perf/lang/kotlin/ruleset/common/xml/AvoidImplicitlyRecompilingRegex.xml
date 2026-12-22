@@ -679,4 +679,46 @@ class QualifiedConstructor {
 ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Pinning test: a call on the Regex companion, like escape, is no Regex constructor call, and is not reported; neither is fromLiteral, which is not covered</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class CompanionCalls {
+    fun escapeParameter(text: String): String = Regex.escape(text)
+
+    fun escapeLiteral(): String = Regex.escape("a.b")
+
+    fun fromLiteralParameter(text: String): Regex = Regex.fromLiteral(text)
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: a raw string with a template of a function parameter or a mutable field is dynamic, directly and via a local; violation for a constant raw string</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>18</expected-linenumbers>
+        <code><![CDATA[
+class RawStrings {
+    private var prefix = ""
+
+    fun rawTemplateMutableField(text: String): Boolean {
+        return Regex("""$prefix-group""").matches(text)
+    }
+
+    fun rawTemplateDirect(name: String, text: String): Boolean {
+        return Regex("""$name-group""").matches(text)
+    }
+
+    fun rawTemplateInLocal(name: String, text: String): Boolean {
+        val pattern = """$name-group"""
+        return text.matches(Regex(pattern))
+    }
+
+    fun rawConstant(text: String): Boolean {
+        return Regex("""\d+-group""").matches(text) // bad: a constant raw string
+    }
+}
+]]></code>
+    </test-code>
+
 </test-data>

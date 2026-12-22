@@ -75,8 +75,8 @@ class Foo {
                 <value><![CDATA[
 //FunctionDeclaration//PostfixUnaryExpression//SimpleIdentifier/T-Identifier[
     @Text='Regex'
-    (: a call on the primary expression: the checks below look at its first suffix, not for a qualified call like kotlin.text.Regex(..) :)
-    and ../../self::PrimaryExpression
+    (: a constructor call on the primary expression: the checks below look at its first suffix. Not for a qualified call like kotlin.text.Regex(..) or a companion call like Regex.escape(..) :)
+    and ../../self::PrimaryExpression/../PostfixUnarySuffix[1]/CallSuffix
     (: not called on fun parameter, only the arguments of the Regex call itself count, not those of a chained call like matches(text) :)
     and not(../../../PostfixUnarySuffix[1]/CallSuffix//PrimaryExpression//T-Identifier[
         @Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/T-Identifier/@Text])
@@ -86,13 +86,13 @@ class Foo {
     and not(../../../PostfixUnarySuffix[1]/CallSuffix//PrimaryExpression/SimpleIdentifier/T-Identifier[
         @Text = ancestor::FunctionBody//PropertyDeclaration[
             .//PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/T-Identifier/@Text
-            or .//LineStringContent/T-LineStrRef/@Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)
+            or .//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)/@Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)
         ]/VariableDeclaration/SimpleIdentifier/T-Identifier/@Text])
     (: not param in String template in fun parameter :)
-    and not(../../../PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
+    and not(../../../PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)[
        @Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)])
     (: not param in String template of class var field :)
-    and not(../../../PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
+    and not(../../../PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)[
        @Text = ancestor::ClassDeclaration//PropertyDeclaration[T-VAR]//SimpleIdentifier/T-Identifier/concat('$', @Text)])
     (: not param in String concatenation of class var field :)
     and not(../../../PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument[//LineStringLiteral]//AdditiveExpression/MultiplicativeExpression//SimpleIdentifier/T-Identifier[
