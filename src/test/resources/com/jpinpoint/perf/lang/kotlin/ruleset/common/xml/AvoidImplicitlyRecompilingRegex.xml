@@ -721,4 +721,62 @@ class RawStrings {
 ]]></code>
     </test-code>
 
+    <test-code>
+        <description>no violation: the pattern is a local variable built from a mutable field, with a template, a concatenation or a raw string template</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class MutableFieldLocals {
+    private var prefix = ""
+
+    fun viaLocalTemplate(text: String): Boolean {
+        val pattern = "$prefix-group"
+        return Regex(pattern).matches(text)
+    }
+
+    fun viaLocalConcatenation(text: String): Boolean {
+        val pattern = prefix + "-group"
+        return Regex(pattern).matches(text)
+    }
+
+    fun viaLocalRawTemplate(text: String): Boolean {
+        val pattern = """$prefix-group"""
+        return Regex(pattern).matches(text)
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: the pattern is a local variable built from a constant field or from a local var</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>6,11,17,23</expected-linenumbers>
+        <code><![CDATA[
+class ConstantLocals {
+    private val suffix = "-fixed"
+
+    fun viaConstantField(text: String): Boolean {
+        val pattern = "group$suffix"
+        return Regex(pattern).matches(text) // bad: a val is a constant
+    }
+
+    fun viaConstantFieldConcatenation(text: String): Boolean {
+        val pattern = "group" + suffix
+        return Regex(pattern).matches(text) // bad
+    }
+
+    fun viaLocalVariable(text: String): Boolean {
+        var part = "group"
+        val pattern = "$part-fixed"
+        return Regex(pattern).matches(text) // bad: a local var is no field of the class
+    }
+
+    fun viaLocalVariableConcatenation(text: String): Boolean {
+        var part = "group"
+        val pattern = part + "-fixed"
+        return Regex(pattern).matches(text) // bad: a local var is no field of the class
+    }
+}
+]]></code>
+    </test-code>
+
 </test-data>

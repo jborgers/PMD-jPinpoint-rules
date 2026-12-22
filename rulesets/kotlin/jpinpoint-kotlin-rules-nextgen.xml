@@ -139,11 +139,13 @@ class Foo {
         @Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/T-Identifier/@Text])
     (: not called on 'dynamic' function call :)
     and not(ancestor::PostfixUnaryExpression/PostfixUnarySuffix/CallSuffix//CallSuffix//CallSuffix)
-    (: not if an argument of the Regex call is a local variable initialized from a fun parameter, also in a template. One level only. :)
+    (: not if an argument of the Regex call is a local variable initialized from a fun parameter or a mutable class field, also in a template. One level only. :)
     and not(../../../PostfixUnarySuffix[1]/CallSuffix//PrimaryExpression/SimpleIdentifier/T-Identifier[
         @Text = ancestor::FunctionBody//PropertyDeclaration[
             .//PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/T-Identifier/@Text
             or .//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)/@Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)
+            or .//PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ancestor::ClassDeclaration//PropertyDeclaration[T-VAR][not(ancestor::FunctionBody)]/VariableDeclaration/SimpleIdentifier/T-Identifier/@Text
+            or .//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)/@Text = ancestor::ClassDeclaration//PropertyDeclaration[T-VAR][not(ancestor::FunctionBody)]/VariableDeclaration/SimpleIdentifier/T-Identifier/concat('$', @Text)
         ]/VariableDeclaration/SimpleIdentifier/T-Identifier/@Text])
     (: not param in String template in fun parameter :)
     and not(../../../PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)[
