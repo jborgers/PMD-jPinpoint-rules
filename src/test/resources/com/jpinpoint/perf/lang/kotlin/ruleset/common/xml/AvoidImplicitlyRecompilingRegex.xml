@@ -520,4 +520,140 @@ class Foo() {
 }
 ]]></code>
     </test-code>
+    <test-code>
+        <description>violation: a function parameter used as argument of the chained call is not the pattern, the Regex is created with a constant (#700)</description>
+        <expected-problems>8</expected-problems>
+        <expected-linenumbers>5,9,12,14,17,21,25,29</expected-linenumbers>
+        <code><![CDATA[
+class ChainedCalls {
+    private var suffix = ""
+
+    fun matchesParameter(text: String): Boolean {
+        return Regex("group1").matches(text) // bad: the parameter is the text, the pattern is constant
+    }
+
+    fun matchesLiteral(): Boolean {
+        return Regex("group1").matches("abc") // bad
+    }
+
+    fun expressionBody(text: String): MatchResult? = Regex("group1").find(text) // bad
+
+    fun twoArguments(text: String): String = Regex("group1").replace(text, "x") // bad
+
+    fun templateInChainedCall(text: String): Boolean {
+        return Regex("group1").matches("$text-suffix") // bad
+    }
+
+    fun concatenationInChainedCall(text: String): Boolean {
+        return Regex("group1").matches(text + "-suffix") // bad
+    }
+
+    fun mutableFieldInChainedCall(): Boolean {
+        return Regex("group1").matches("$suffix-suffix") // bad
+    }
+
+    fun mutableFieldConcatenationInChainedCall(): Boolean {
+        return Regex("group1").matches(suffix + "-suffix") // bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: the pattern is built from a function parameter, a template, a concatenation or a mutable field, with a chained call</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class DynamicPatterns {
+    private var prefix = ""
+
+    fun patternFromParameter(pattern: String, text: String): Boolean {
+        return Regex(pattern).matches(text)
+    }
+
+    fun patternFromTemplate(name: String, text: String): Boolean {
+        return Regex("$name-group").matches(text)
+    }
+
+    fun patternFromConcatenation(name: String, text: String): Boolean {
+        return Regex(name + "-group").matches(text)
+    }
+
+    fun patternFromMutableField(text: String): Boolean {
+        return Regex("$prefix-group").matches(text)
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: the pattern is a local variable built from a function parameter, with and without a chained call (#700)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class LocalPatterns {
+    fun fromParameterConcatenation(name: String, text: String): Boolean {
+        val pattern = name + "-group"
+        return Regex(pattern).matches(text)
+    }
+
+    fun fromParameterTemplate(name: String, text: String): Boolean {
+        val pattern = "$name-group"
+        return Regex(pattern).matches(text)
+    }
+
+    fun fromParameterNoChain(name: String) {
+        val pattern = name.trim()
+        val regex = Regex(pattern)
+        println(regex)
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: the pattern is a local variable that does not depend on a function parameter</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>4,9,17,22</expected-linenumbers>
+        <code><![CDATA[
+class ConstantLocals {
+    fun fromConstant(text: String): Boolean {
+        val pattern = "group1"
+        return Regex(pattern).matches(text) // bad: a constant, can be a field
+    }
+
+    fun fromConstantNoChain() {
+        val pattern = "group1"
+        val regex = Regex(pattern) // bad
+        println(regex)
+    }
+
+    fun unrelatedLocalWithParameter(name: String, text: String): Boolean {
+        val label = name.trim()
+        val pattern = "group1"
+        println(label)
+        return Regex(pattern).matches(text) // bad: the parameter is not used for the pattern
+    }
+
+    fun chainedLocalFromParameter(name: String): Boolean {
+        val input = name.trim()
+        return Regex("group1").matches(input) // bad: the local is the text, not the pattern
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a local derived from another local that is derived from a function parameter is reported, only one level of locals is followed</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+class TwoLevelLocals {
+    fun localFromLocalFromParameter(name: String, text: String): Boolean {
+        val base = name.trim()
+        val pattern = base + "-group"
+        return Regex(pattern).matches(text) // bad: pinned limitation, only one level is followed
+    }
+}
+]]></code>
+    </test-code>
+
 </test-data>
