@@ -611,8 +611,8 @@ class LocalPatterns {
 
     <test-code>
         <description>violation: the pattern is a local variable that does not depend on a function parameter</description>
-        <expected-problems>4</expected-problems>
-        <expected-linenumbers>4,9,17,22</expected-linenumbers>
+        <expected-problems>5</expected-problems>
+        <expected-linenumbers>4,9,17,22,27</expected-linenumbers>
         <code><![CDATA[
 class ConstantLocals {
     fun fromConstant(text: String): Boolean {
@@ -631,6 +631,11 @@ class ConstantLocals {
         val pattern = "group1"
         println(label)
         return Regex(pattern).matches(text) // bad: the parameter is not used for the pattern
+    }
+
+    fun methodNameLikeParameter(trim: String): Regex {
+        val pattern = "group1".trim()
+        return Regex(pattern) // bad: trim is the method name, not the parameter
     }
 
     fun chainedLocalFromParameter(name: String): Boolean {
@@ -652,6 +657,24 @@ class TwoLevelLocals {
         val pattern = base + "-group"
         return Regex(pattern).matches(text) // bad: pinned limitation, only one level is followed
     }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a fully qualified kotlin.text.Regex constructor call is not reported, it is rare; the checks for a dynamic pattern look at the arguments of a call on the primary expression</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class QualifiedConstructor {
+    fun constantPattern(text: String): Boolean {
+        return kotlin.text.Regex("group1").matches(text)
+    }
+
+    fun dynamicPattern(pattern: String, text: String): Boolean {
+        return kotlin.text.Regex(pattern).matches(text)
+    }
+
+    fun assignedDynamicPattern(pattern: String) = kotlin.text.Regex(pattern)
 }
 ]]></code>
     </test-code>
