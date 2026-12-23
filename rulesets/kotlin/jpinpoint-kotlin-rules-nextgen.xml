@@ -132,22 +132,30 @@ class Foo {
                 <value><![CDATA[
 //FunctionDeclaration//PostfixUnaryExpression//SimpleIdentifier/T-Identifier[
     @Text='Regex'
-    (: not called on fun parameter :)
-    and not(ancestor::PostfixUnaryExpression//CallSuffix//PrimaryExpression//T-Identifier[
+    (: a constructor call on the primary expression: the checks below look at its first suffix. Not for a qualified call like kotlin.text.Regex(..) or a companion call like Regex.escape(..) :)
+    and ../../self::PrimaryExpression/../PostfixUnarySuffix[1]/CallSuffix
+    (: not called on fun parameter, only the arguments of the Regex call itself count, not those of a chained call like matches(text) :)
+    and not(../../../PostfixUnarySuffix[1]/CallSuffix//PrimaryExpression//T-Identifier[
         @Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/T-Identifier/@Text])
     (: not called on 'dynamic' function call :)
     and not(ancestor::PostfixUnaryExpression/PostfixUnarySuffix/CallSuffix//CallSuffix//CallSuffix)
-    (: not if based on local variable initialized by fun parameter :)
-    and not(ancestor::CallSuffix//PostfixUnaryExpression/PrimaryExpression/SimpleIdentifier/T-Identifier[
-        @Text = ancestor::FunctionBody//PropertyDeclaration/VariableDeclaration/SimpleIdentifier/T-Identifier/@Text])
+    (: not if an argument of the Regex call is a local variable initialized from a fun parameter or a mutable class field, also in a template or as this.field. One level only. :)
+    and not(../../../PostfixUnarySuffix[1]/CallSuffix//PrimaryExpression/SimpleIdentifier/T-Identifier[
+        @Text = ancestor::FunctionBody//PropertyDeclaration[
+            .//PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/T-Identifier/@Text
+            or .//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)/@Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)
+            or .//PrimaryExpression/SimpleIdentifier/T-Identifier/@Text = ancestor::ClassDeclaration//PropertyDeclaration[T-VAR][not(ancestor::FunctionBody)]/VariableDeclaration/SimpleIdentifier/T-Identifier/@Text
+            or .//PostfixUnaryExpression[PrimaryExpression/ThisExpression]/PostfixUnarySuffix/NavigationSuffix/SimpleIdentifier/T-Identifier/@Text = ancestor::ClassDeclaration//PropertyDeclaration[T-VAR]/VariableDeclaration/SimpleIdentifier/T-Identifier/@Text
+            or .//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)/@Text = ancestor::ClassDeclaration//PropertyDeclaration[T-VAR][not(ancestor::FunctionBody)]/VariableDeclaration/SimpleIdentifier/T-Identifier/concat('$', @Text)
+        ]/VariableDeclaration/SimpleIdentifier/T-Identifier/@Text])
     (: not param in String template in fun parameter :)
-    and not(../../../../PostfixUnaryExpression//CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
+    and not(../../../PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)[
        @Text = ancestor::FunctionDeclaration//Parameter/SimpleIdentifier/T-Identifier/concat('$', @Text)])
     (: not param in String template of class var field :)
-    and not(../../../../PostfixUnaryExpression//CallSuffix/ValueArguments/ValueArgument//LineStringContent/T-LineStrRef[
+    and not(../../../PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument//(LineStringContent/T-LineStrRef | MultiLineStringContent/T-MultiLineStrRef)[
        @Text = ancestor::ClassDeclaration//PropertyDeclaration[T-VAR]//SimpleIdentifier/T-Identifier/concat('$', @Text)])
     (: not param in String concatenation of class var field :)
-    and not(../../../../PostfixUnaryExpression//CallSuffix/ValueArguments/ValueArgument[//LineStringLiteral]//AdditiveExpression/MultiplicativeExpression//SimpleIdentifier/T-Identifier[
+    and not(../../../PostfixUnarySuffix[1]/CallSuffix/ValueArguments/ValueArgument[//LineStringLiteral]//AdditiveExpression/MultiplicativeExpression//SimpleIdentifier/T-Identifier[
        @Text = ancestor::ClassDeclaration//PropertyDeclaration[T-VAR]//SimpleIdentifier/T-Identifier/@Text])
 ]
 
