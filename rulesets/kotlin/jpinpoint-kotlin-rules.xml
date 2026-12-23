@@ -283,7 +283,10 @@ class AvoidInMemoryStreamingDefaultConstructor {
 //FunctionBody//T-Identifier[@Text='Pattern' and ../../../PostfixUnarySuffix//T-Identifier[@Text='compile']
 (: check for variables $action or ${action} in String of compile() call (first in possible call chain): allow dynamic input :)
 and not(
-  let $params := ancestor::FunctionDeclaration//FunctionValueParameter/Parameter/SimpleIdentifier/T-Identifier/@Text
+  (: fun parameters, named lambda parameters and the implicit lambda parameter it :)
+  let $params := (ancestor::FunctionDeclaration//FunctionValueParameter/Parameter/SimpleIdentifier/T-Identifier/@Text,
+                  ancestor::LambdaLiteral/LambdaParameters//VariableDeclaration/SimpleIdentifier/T-Identifier/@Text,
+                  'it')
   return
     ((../../..//ValueArgument)[1]//PostfixUnaryExpression//T-Identifier | (../../..//ValueArgument)[1]//T-LineStrRef)[
       @Text = $params

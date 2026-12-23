@@ -133,4 +133,41 @@ class Rule(val name: String, val regex: String) {
 ]]></code>
     </test-code>
 
+    <test-code>
+        <description>no violation: the pattern is built from a lambda parameter, implicit it or named, also in a template</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+class Wildcards {
+    fun implicit(names: List<String>): List<Pattern> = names.map { Pattern.compile(it) }
+
+    fun named(names: List<String>): List<Pattern> = names.map { name -> Pattern.compile(name) }
+
+    fun template(names: List<String>): List<Pattern> = names.map { name -> Pattern.compile("^$name$") }
+
+    fun templateIt(names: List<String>): List<Pattern> = names.map { Pattern.compile("^$it$") }
+
+    fun chained(names: List<String>): List<Pattern> = names.map { Pattern.compile(it.replace(".", "\\.")) }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a lambda with a parameter that is not used in the pattern, and an unrelated name</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,6,7</expected-linenumbers>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+class Constants {
+    fun unused(names: List<String>) {
+        names.map { name -> Pattern.compile("[A-Z]+") } // bad
+        names.map { Pattern.compile("[a-z]+") } // bad
+        names.map { name -> Pattern.compile("name") } // bad
+    }
+}
+]]></code>
+    </test-code>
+
 </test-data>
