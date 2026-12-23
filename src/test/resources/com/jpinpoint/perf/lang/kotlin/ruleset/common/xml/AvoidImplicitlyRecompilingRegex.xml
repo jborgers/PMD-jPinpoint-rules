@@ -722,7 +722,7 @@ class RawStrings {
     </test-code>
 
     <test-code>
-        <description>no violation: the pattern is a local variable built from a mutable field, with a template, a concatenation or a raw string template</description>
+        <description>no violation: the pattern is a local variable built from a mutable field, with a template, a concatenation, a raw string template or an explicit this</description>
         <expected-problems>0</expected-problems>
         <code><![CDATA[
 class MutableFieldLocals {
@@ -742,21 +742,43 @@ class MutableFieldLocals {
         val pattern = """$prefix-group"""
         return Regex(pattern).matches(text)
     }
+
+    fun viaLocalExplicitThis(text: String): Boolean {
+        val pattern = this.prefix + "-group"
+        return Regex(pattern).matches(text)
+    }
+
+    fun viaLocalExplicitThisTemplate(text: String): Boolean {
+        val pattern = "${this.prefix}-group"
+        return Regex(pattern).matches(text)
+    }
 }
 ]]></code>
     </test-code>
 
     <test-code>
         <description>violation: the pattern is a local variable built from a constant field or from a local var</description>
-        <expected-problems>4</expected-problems>
-        <expected-linenumbers>6,11,17,23</expected-linenumbers>
+        <expected-problems>6</expected-problems>
+        <expected-linenumbers>8,13,18,23,29,35</expected-linenumbers>
         <code><![CDATA[
 class ConstantLocals {
     private val suffix = "-fixed"
+    private var prefix = ""
+    private val other = Other()
 
     fun viaConstantField(text: String): Boolean {
         val pattern = "group$suffix"
         return Regex(pattern).matches(text) // bad: a val is a constant
+    }
+
+    fun viaMemberOfOtherObject(text: String): Boolean {
+        val pattern = other.prefix + "-group"
+        return Regex(pattern).matches(text) // bad: prefix is a member of another object, not a mutable field of this class
+    }
+
+    fun viaConstantFieldExplicitThis(text: String): Boolean {
+        val pattern = "group" + this.suffix
+        return Regex(pattern).matches(text) // bad: a val is a constant, also with this
     }
 
     fun viaConstantFieldConcatenation(text: String): Boolean {
