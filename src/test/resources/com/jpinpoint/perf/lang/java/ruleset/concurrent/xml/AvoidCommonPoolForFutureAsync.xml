@@ -237,4 +237,23 @@ class CommonPoolInVariable {
 ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Pinning test (limitation): a callback on a receiver typed CompletionStage is not recognized, also when it is backed by a CompletableFuture. Another CompletionStage implementation may use its own executor.</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+
+class StageReceivers {
+    CompletionStage<String> trimmed(CompletionStage<String> stage) {
+        return stage.thenApplyAsync(s -> s.trim());
+    }
+
+    CompletionStage<String> fromCompleted() {
+        return CompletableFuture.completedStage("x").thenApplyAsync(s -> s.trim());
+    }
+}
+]]></code>
+    </test-code>
+
 </test-data>

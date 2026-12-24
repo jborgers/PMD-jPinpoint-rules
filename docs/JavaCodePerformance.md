@@ -815,7 +815,7 @@ This likely exhausts the common pool for some time thereby blocking all other us
 The common pool must *not* be used for blocking calls, see [Be Aware of ForkJoinPool#commonPool()](https://dzone.com/articles/be-aware-of-forkjoinpoolcommonpool).
 On a small machine (1 or 2 CPU's) the behavior also depends on the JDK: JDK 17 and 21 start a new thread for every task (unbounded), JDK 25 runs all tasks on the single common pool thread.  
 **Solution:** Always pass a separate, properly sized, pool of threads (an Executor) for the async calls, also for the callbacks. You can monitor and tune it, and other code cannot influence it.  
-**Limitation:** a CompletableFuture subclass can override `defaultExecutor()`, the rule cannot see that. The common pool held in a variable instead of a direct `ForkJoinPool.commonPool()` argument is not recognized.  
+**Limitations:** only receivers statically typed as `CompletableFuture` are recognized, not a `CompletionStage` (also not when it is backed by a `CompletableFuture`, like `completedStage()`), because another `CompletionStage` implementation may use its own executor. A CompletableFuture subclass can override `defaultExecutor()`, the rule cannot see that. The common pool held in a variable instead of a direct `ForkJoinPool.commonPool()` argument is not recognized.  
 **Rule name:** AvoidCommonPoolForFutureAsync   
 **Example:**
 ```java

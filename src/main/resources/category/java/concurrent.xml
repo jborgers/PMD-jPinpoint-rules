@@ -1350,7 +1350,7 @@ private List<Order> getOrdersGood(List<CompletableFuture<Order>> getOrdersFuture
                 The common pool is shared with all other code in the JVM, including libraries and parallel streams. You can not monitor or tune it for your use case, and other code can starve your work and the other way around.
                 The number of threads in the common pool is the number of CPU's minus 1, which is suitable for in-memory processing. For I/O or other blocking calls this number is typically not suitable because most time is spent waiting for the response and not in CPU, so blocking calls must never use the common pool.
                 On a small machine (1 or 2 CPU's) the behavior also depends on the JDK: JDK 17 and 21 start a new thread for every task, JDK 25 runs all tasks on the single common pool thread.
-                Solution: Always pass a separate, properly sized, pool of threads (an Executor) for the async calls. Limitation: a CompletableFuture subclass can override defaultExecutor(), the rule can not see that.
+                Solution: Always pass a separate, properly sized, pool of threads (an Executor) for the async calls. Limitations: only receivers statically typed as CompletableFuture are recognized, not a CompletionStage (also not when it is backed by a CompletableFuture, like completedStage()), because another CompletionStage implementation may use its own executor. A CompletableFuture subclass can override defaultExecutor(), the rule can not see that.
                 (jpinpoint-rules)</description>
             <priority>1</priority>
             <properties>
