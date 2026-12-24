@@ -1342,22 +1342,47 @@ private List<Order> getOrdersGood(List<CompletableFuture<Order>> getOrdersFuture
         </rule>
 
         <rule name="AvoidCommonPoolForFutureAsync"
-              message="Avoid using the common thread pool for future.supplyAsync, use a separate pool."
+              message="Avoid using the common thread pool for CompletableFuture async methods, pass a separate pool."
               class="net.sourceforge.pmd.lang.rule.xpath.XPathRule" language="java"
               externalInfoUrl="${doc_root}/JavaCodePerformance.md#ia08">
             <description>
-                Problem: Future.supplyAsync is typically used for remote calls. By default, it uses the common pool.
-                The number of threads in the common pool is equal to the number of CPU's, which is suitable for in-memory processing.
-                For I/O, however, this number is typically not suitable because most time is spent waiting for the response and not in CPU.
-                The common pool must not be used for blocking calls.
-                Solution: A separate, properly sized, pool of threads (an Executor) should be used for the async calls.
+                Problem: CompletableFuture methods that run work asynchronously without an executor use the common pool (ForkJoinPool.commonPool()). This holds for supplyAsync, runAsync, completeAsync and all the *Async callbacks, like thenApplyAsync, thenComposeAsync, handleAsync and whenCompleteAsync. A callback without executor uses the common pool even when the previous stage ran on your own pool.
+                The common pool is shared with all other code in the JVM, including libraries and parallel streams. You can not monitor or tune it for your use case, and other code can starve your work and the other way around.
+                The number of threads in the common pool is the number of CPU's minus 1, which is suitable for in-memory processing. For I/O or other blocking calls this number is typically not suitable because most time is spent waiting for the response and not in CPU, so blocking calls must never use the common pool.
+                On a small machine (1 or 2 CPU's) the behavior also depends on the JDK: JDK 17 and 21 start a new thread for every task, JDK 25 runs all tasks on the single common pool thread.
+                Solution: Always pass a separate, properly sized, pool of threads (an Executor) for the async calls. Limitations: only receivers statically typed as CompletableFuture are recognized, not a CompletionStage (also not when it is backed by a CompletableFuture, like completedStage()), because another CompletionStage implementation may use its own executor. A CompletableFuture subclass can override defaultExecutor(), the rule can not see that.
                 (jpinpoint-rules)</description>
             <priority>1</priority>
             <properties>
                 <property name="tags" value="jpinpoint-rule,multi-threading,performance,pitfall,unpredictable" type="String" description="classification"/>
                 <property name="xpath">
                     <value><![CDATA[
-//MethodCall[pmd-java:matchesSig('java.util.concurrent.CompletableFuture#supplyAsync(_)')]
+(: CompletableFuture methods that use the common pool when no executor is passed. :)
+//MethodCall[
+    (some $sig in (
+        'java.util.concurrent.CompletableFuture#supplyAsync(_)',
+        'java.util.concurrent.CompletableFuture#runAsync(_)',
+        'java.util.concurrent.CompletableFuture#completeAsync(_)',
+        'java.util.concurrent.CompletableFuture#thenApplyAsync(_)',
+        'java.util.concurrent.CompletableFuture#thenAcceptAsync(_)',
+        'java.util.concurrent.CompletableFuture#thenRunAsync(_)',
+        'java.util.concurrent.CompletableFuture#thenComposeAsync(_)',
+        'java.util.concurrent.CompletableFuture#handleAsync(_)',
+        'java.util.concurrent.CompletableFuture#whenCompleteAsync(_)',
+        'java.util.concurrent.CompletableFuture#exceptionallyAsync(_)',
+        'java.util.concurrent.CompletableFuture#exceptionallyComposeAsync(_)',
+        'java.util.concurrent.CompletableFuture#thenCombineAsync(_,_)',
+        'java.util.concurrent.CompletableFuture#thenAcceptBothAsync(_,_)',
+        'java.util.concurrent.CompletableFuture#runAfterBothAsync(_,_)',
+        'java.util.concurrent.CompletableFuture#applyToEitherAsync(_,_)',
+        'java.util.concurrent.CompletableFuture#acceptEitherAsync(_,_)',
+        'java.util.concurrent.CompletableFuture#runAfterEitherAsync(_,_)'
+    ) satisfies
+        pmd-java:matchesSig($sig)
+        (: the same method with an executor as last argument, where the executor is the common pool itself :)
+        or (ArgumentList/*[last()][pmd-java:matchesSig('java.util.concurrent.ForkJoinPool#commonPool()')]
+            and pmd-java:matchesSig(replace($sig, '\)$', ',_)'))))
+]
                         ]]></value>
                 </property>
             </properties>
@@ -1372,10 +1397,20 @@ public class Foo {
          .toArray(CompletableFuture[]::new);
     }
 
+    void badCallback() {
+        CompletableFuture.supplyAsync(() -> loadAccount(), asyncPool)
+         .thenApplyAsync(account -> fetchBalance(account)); // bad: this callback uses the common pool
+    }
+
     void good() {
         CompletableFuture<Pair<String, Boolean>>[] futures = accounts.stream()
          .map(account -> CompletableFuture.supplyAsync(() -> isAccountBlocked(account), asyncPool)) // good
          .toArray(CompletableFuture[]::new);
+    }
+
+    void goodCallback() {
+        CompletableFuture.supplyAsync(() -> loadAccount(), asyncPool)
+         .thenApplyAsync(account -> fetchBalance(account), asyncPool); // good
     }
 }
     ]]>
