@@ -170,4 +170,25 @@ class Constants {
 ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: a constant named it outside a lambda is no lambda parameter</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,11</expected-linenumbers>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+class ConstantNamedIt {
+    private val it = "[A-Z]+"
+
+    fun build(): Pattern {
+        return Pattern.compile(it) // bad
+    }
+
+    fun inLambdaWithNamedParameter(names: List<String>): List<Pattern> {
+        return names.map { name -> Pattern.compile(it) } // bad: it is the constant, the lambda has a named parameter
+    }
+}
+]]></code>
+    </test-code>
+
 </test-data>
