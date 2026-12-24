@@ -804,13 +804,18 @@ class Foo {
 See: [completablefuture-and-timeout](https://stackoverflow.com/questions/60419311/completablefuture-does-not-complete-on-timeout) and  [completablefuture-allof-and-errors](https://kalpads.medium.com/fantastic-completablefuture-allof-and-how-to-handle-errors-27e8a97144a0)
 
 #### IA08
-**Observation: Future.supplyAsync is used for remote calls and it uses the common pool (the default).**  
-**Problem:** The common pool is meant for processing of in-memory data. The number of threads in the common pool is equal to the number of CPU's,
-which is suitable to keep all CPU's busy with in-memory processing.
+**Observation: CompletableFuture is used without an explicit executor, so it uses the common pool (the default).**  
+This holds for `supplyAsync`, `runAsync`, `completeAsync` and all `*Async` callbacks without an executor argument: `thenApplyAsync`, `thenAcceptAsync`, `thenRunAsync`, `thenComposeAsync`, `thenCombineAsync`, `thenAcceptBothAsync`, `runAfterBothAsync`, `applyToEitherAsync`, `acceptEitherAsync`, `runAfterEitherAsync`, `handleAsync`, `whenCompleteAsync`, `exceptionallyAsync` and `exceptionallyComposeAsync`. 
+A callback without executor uses the common pool even when the previous stage ran on your own pool. Passing `ForkJoinPool.commonPool()` explicitly is the same.  
+**Problem:** The common pool is shared by all code in the JVM, including libraries and parallel streams. You cannot monitor or tune it for your use case,
+and other code can starve your async work and the other way around.
+The number of threads in the common pool is the number of CPU's minus 1 (`Runtime.availableProcessors() - 1`), which is suitable to keep the CPU's busy with in-memory processing.
 For I/O, however, this number is typically not suitable because relatively much time is spent waiting for the response and not in CPU.
 This likely exhausts the common pool for some time thereby blocking all other use of the common pool. 
-The common pool must *not* be used for blocking calls, see [Be Aware of ForkJoinPool#commonPool()](https://dzone.com/articles/be-aware-of-forkjoinpoolcommonpool)   
-**Solution:** A separate, properly sized, pool of threads (an Executor) should be used for the async calls.   
+The common pool must *not* be used for blocking calls, see [Be Aware of ForkJoinPool#commonPool()](https://dzone.com/articles/be-aware-of-forkjoinpoolcommonpool).
+On a small machine (1 or 2 CPU's) the behavior also depends on the JDK: JDK 17 and 21 start a new thread for every task (unbounded), JDK 25 runs all tasks on the single common pool thread.  
+**Solution:** Always pass a separate, properly sized, pool of threads (an Executor) for the async calls, also for the callbacks. You can monitor and tune it, and other code cannot influence it.  
+**Limitation:** a CompletableFuture subclass can override `defaultExecutor()`, the rule cannot see that. The common pool held in a variable instead of a direct `ForkJoinPool.commonPool()` argument is not recognized.  
 **Rule name:** AvoidCommonPoolForFutureAsync   
 **Example:**
 ```java
@@ -823,17 +828,27 @@ public class Foo {
             .toArray(CompletableFuture[]::new);
   }
 
+  void badCallback() {
+    CompletableFuture.supplyAsync(() -> loadAccount(), asyncPool)
+            .thenApplyAsync(account -> fetchBalance(account)); // bad: this callback uses the common pool
+  }
+
   void good() {
     CompletableFuture<Pair<String, Boolean>>[] futures = accounts.stream()
             .map(account -> CompletableFuture.supplyAsync(() -> isAccountBlocked(account), asyncPool)) // good
             .toArray(CompletableFuture[]::new);
+  }
+
+  void goodCallback() {
+    CompletableFuture.supplyAsync(() -> loadAccount(), asyncPool)
+            .thenApplyAsync(account -> fetchBalance(account), asyncPool); // good
   }
 }
 ```
 
 #### IA09
 **Observation: parallelStream which uses the ForkJoinPool::commonPool is used for blocking (I/O, remote) calls.**  
-**Problem:** The common pool is meant for processing of in-memory data. The number of threads in the common pool is equal to the number of CPU's (Runtime.availableProcessors()), 
+**Problem:** The common pool is meant for processing of in-memory data. The number of threads in the common pool is the number of CPU's minus 1 (Runtime.availableProcessors() - 1), 
 which is suitable to keep all CPU's busy with in-memory processing.
 For I/O or other blocking calls, however, this number is typically not suitable because relatively much time is spent waiting for the response and not in CPU.
 This likely exhausts the common pool for some time thereby blocking all other use of the common pool.

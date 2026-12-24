@@ -50,4 +50,191 @@ class SomeClass {
 ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Starting async work without executor: runAsync and completeAsync use the common pool</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>10,11</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.function.Supplier;
+
+class Starters {
+    void start(CompletableFuture<String> pending, Supplier<String> loader, Runnable task) {
+        CompletableFuture.runAsync(task); // bad
+        pending.completeAsync(loader); // bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Async callbacks with one function without executor use the common pool</description>
+        <expected-problems>8</expected-problems>
+        <expected-linenumbers>10,11,12,13,14,15,16,17</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.function.Supplier;
+
+class Callbacks {
+    void chain(CompletableFuture<String> stage) {
+        stage.thenApplyAsync(s -> s.trim()); // bad
+        stage.thenAcceptAsync(s -> System.out.println(s)); // bad
+        stage.thenRunAsync(() -> System.out.println("done")); // bad
+        stage.thenComposeAsync(s -> CompletableFuture.completedFuture(s)); // bad
+        stage.handleAsync((s, e) -> s); // bad
+        stage.whenCompleteAsync((s, e) -> System.out.println(s)); // bad
+        stage.exceptionallyAsync(e -> "failed"); // bad
+        stage.exceptionallyComposeAsync(e -> CompletableFuture.completedFuture("failed")); // bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Async callbacks combining two stages without executor use the common pool</description>
+        <expected-problems>6</expected-problems>
+        <expected-linenumbers>10,11,12,13,14,15</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.function.Supplier;
+
+class Combiners {
+    void combine(CompletableFuture<String> first, CompletableFuture<String> second) {
+        first.thenCombineAsync(second, (a, b) -> a + b); // bad
+        first.thenAcceptBothAsync(second, (a, b) -> System.out.println(a + b)); // bad
+        first.runAfterBothAsync(second, () -> System.out.println("both")); // bad
+        first.applyToEitherAsync(second, s -> s); // bad
+        first.acceptEitherAsync(second, s -> System.out.println(s)); // bad
+        first.runAfterEitherAsync(second, () -> System.out.println("either")); // bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Explicitly passing the common pool is no better than the default, for each kind of method</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>10,11,12,13</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.function.Supplier;
+
+class ExplicitCommonPool {
+    void explicit(CompletableFuture<String> first, CompletableFuture<String> second, Supplier<String> loader, Runnable task) {
+        CompletableFuture.supplyAsync(loader, ForkJoinPool.commonPool()); // bad
+        CompletableFuture.runAsync(task, ForkJoinPool.commonPool()); // bad
+        first.thenApplyAsync(s -> s, ForkJoinPool.commonPool()); // bad
+        first.thenCombineAsync(second, (a, b) -> a + b, ForkJoinPool.commonPool()); // bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Callback without executor after a stage that has its own pool still runs on the common pool</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>12</expected-linenumbers>
+        <code><![CDATA[
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.function.Supplier;
+
+class AfterOwnPool {
+    private final ExecutorService asyncPool = Executors.newFixedThreadPool(8);
+
+    String load(Supplier<String> loader) {
+        return CompletableFuture.supplyAsync(loader, asyncPool) // bad: the chain continues with thenApplyAsync without executor
+                .thenApplyAsync(s -> s.trim())
+                .join();
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: an explicit pool for every kind of method, and the non-async methods</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.function.Supplier;
+
+class OwnPool {
+    private final ExecutorService asyncPool = Executors.newFixedThreadPool(8);
+
+    void all(CompletableFuture<String> first, CompletableFuture<String> second, Supplier<String> loader, Runnable task) {
+        CompletableFuture.supplyAsync(loader, asyncPool);
+        CompletableFuture.runAsync(task, asyncPool);
+        first.completeAsync(loader, asyncPool);
+        first.thenApplyAsync(s -> s, asyncPool);
+        first.thenAcceptAsync(s -> System.out.println(s), asyncPool);
+        first.thenRunAsync(task, asyncPool);
+        first.thenComposeAsync(s -> second, asyncPool);
+        first.handleAsync((s, e) -> s, asyncPool);
+        first.whenCompleteAsync((s, e) -> System.out.println(s), asyncPool);
+        first.exceptionallyAsync(e -> "failed", asyncPool);
+        first.exceptionallyComposeAsync(e -> second, asyncPool);
+        first.thenCombineAsync(second, (a, b) -> a + b, asyncPool);
+        first.thenAcceptBothAsync(second, (a, b) -> System.out.println(a + b), asyncPool);
+        first.runAfterBothAsync(second, task, asyncPool);
+        first.applyToEitherAsync(second, s -> s, asyncPool);
+        first.acceptEitherAsync(second, s -> System.out.println(s), asyncPool);
+        first.runAfterEitherAsync(second, task, asyncPool);
+    }
+
+    void nonAsync(CompletableFuture<String> first, CompletableFuture<String> second) {
+        first.thenApply(s -> s);
+        first.thenCompose(s -> second);
+        first.thenCombine(second, (a, b) -> a + b);
+        first.handle((s, e) -> s);
+        first.whenComplete((s, e) -> System.out.println(s));
+        first.exceptionally(e -> "failed");
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (limitation): the common pool held in a variable is not recognized, only a direct call of ForkJoinPool.commonPool() as argument is</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ForkJoinPool;
+import java.util.function.Supplier;
+
+class CommonPoolInVariable {
+    private final Executor shared = ForkJoinPool.commonPool();
+
+    CompletableFuture<String> load(Supplier<String> loader) {
+        return CompletableFuture.supplyAsync(loader, shared);
+    }
+}
+]]></code>
+    </test-code>
+
 </test-data>
