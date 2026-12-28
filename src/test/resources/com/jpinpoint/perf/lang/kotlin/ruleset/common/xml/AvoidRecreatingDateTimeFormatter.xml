@@ -273,6 +273,7 @@ import java.time.format.DateTimeFormatter
 object DateUtil {
     private const val ISO8601_PATTERN = "yyyyMMdd'T'HHmmss'Z'"
     private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern(ISO8601_PATTERN)
+    private val ALL_FORMATTERS = listOf(DateTimeFormatter.ofPattern("yyyyMMdd"))
 
     fun formatISO8601(dateTime: ZonedDateTime): String =
         dateTime.withZoneSameInstant(ZoneOffset.UTC)
