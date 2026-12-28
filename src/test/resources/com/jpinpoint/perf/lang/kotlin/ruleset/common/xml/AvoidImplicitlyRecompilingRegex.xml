@@ -520,4 +520,48 @@ class Foo() {
 }
 ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Fix Request: false positive in AvoidImplicitlyRecompilingRegex for Kotlin #688, Regex in @Bean function runs once</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+class RegexFilter(val regex: Regex)
+
+@Configuration
+class FilterConfig {
+
+    @Bean
+    fun expressionBodyFilter() = RegexFilter(Regex("/api/.*"))
+
+    @Bean(name = ["namedFilter"])
+    fun blockBodyFilter(): RegexFilter {
+        return RegexFilter(Regex("/v1/.*"))
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Regex in a lambda in a @Bean function is not exempt: lambda runs on every call, and a function without @Bean is not exempt</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>9,12</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+class RegexFilter(val matcher: (String) -> Boolean)
+
+class FilterConfig {
+
+    @Bean
+    fun lambdaFilter() = RegexFilter { path ->
+        Regex("/api/.*").matches(path) //bad
+    }
+
+    fun plainFilter() = RegexFilter(Regex("/api/.*")::matches) //bad
+}
+]]></code>
+    </test-code>
 </test-data>

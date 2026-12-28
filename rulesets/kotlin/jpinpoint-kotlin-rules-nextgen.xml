@@ -132,6 +132,9 @@ class Foo {
                 <value><![CDATA[
 //FunctionDeclaration//PostfixUnaryExpression//SimpleIdentifier/T-Identifier[
     @Text='Regex'
+    (: not in a @Bean function: runs once. A lambda in it runs on every call, so stays flagged. :)
+    and not(ancestor::FunctionDeclaration[1][Modifiers/Annotation//SimpleIdentifier/T-Identifier/@Text='Bean']
+        and not(ancestor::LambdaLiteral))
     (: not called on fun parameter :)
     and not(ancestor::PostfixUnaryExpression//CallSuffix//PrimaryExpression//T-Identifier[
         @Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/T-Identifier/@Text])
