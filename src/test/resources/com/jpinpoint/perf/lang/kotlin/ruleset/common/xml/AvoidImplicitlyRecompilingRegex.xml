@@ -577,7 +577,7 @@ class RegexFilter { var pattern: Regex? = null }
 class FilterConfig {
 
     @Bean
-    fun appliedFilter() = RegexFilter().apply { pattern = Regex("/api/.*") } //bad
+    fun appliedFilter() = RegexFilter().apply { pattern = Regex("/api/.*") } // known false positive
 }
 ]]></code>
     </test-code>
