@@ -261,4 +261,50 @@ class Issue617 {
      ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Fix Request: false positive in AvoidRecreatingDateTimeFormatter for Kotlin #669, val in object is a constant and DateTimeFormatter constant is no creation</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+object DateUtil {
+    private const val ISO8601_PATTERN = "yyyyMMdd'T'HHmmss'Z'"
+    private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern(ISO8601_PATTERN)
+
+    fun formatISO8601(dateTime: ZonedDateTime): String =
+        dateTime.withZoneSameInstant(ZoneOffset.UTC)
+            .format(DATE_TIME_FORMATTER)
+}
+
+class Rule(val name: String, val date: LocalDate?)
+
+class RuleFormatter {
+    fun originalDate(rule: Rule): String? =
+        rule.date?.format(DateTimeFormatter.ISO_DATE)
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>DateTimeFormatter created in a function of an object, in a var of an object and as call argument is still flagged</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>4,7,11</expected-linenumbers>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+
+object DateUtil {
+    private var mutableFormatter = DateTimeFormatter.ofPattern("yyyyMMdd") //bad
+
+    fun localFormatter(): String {
+        val formatter = DateTimeFormatter.ofPattern("yyyyMMdd") //bad
+        return formatter.toString()
+    }
+
+    fun wrapped() = listOf(DateTimeFormatter.ofPattern("yyyyMMdd")) //bad
+}
+]]></code>
+    </test-code>
 </test-data>
