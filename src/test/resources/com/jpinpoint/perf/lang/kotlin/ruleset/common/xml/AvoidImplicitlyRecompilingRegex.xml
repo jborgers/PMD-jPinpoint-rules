@@ -564,4 +564,21 @@ class FilterConfig {
 }
 ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation, #688): a Regex in a lambda of a @Bean function is still flagged, also when the lambda runs once like in apply. The rule does not know if or how often the lambda is called.</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+class RegexFilter { var pattern: Regex? = null }
+
+class FilterConfig {
+
+    @Bean
+    fun appliedFilter() = RegexFilter().apply { pattern = Regex("/api/.*") } //bad
+}
+]]></code>
+    </test-code>
 </test-data>
