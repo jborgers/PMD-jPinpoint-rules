@@ -697,4 +697,67 @@ class FilterConfig {
 }
 ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Only an annotation named Bean counts: @Bean.Marker is an annotation Marker nested in Bean, so the Regex is flagged</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class FilterConfig {
+    @Bean.Marker
+    fun filter() = Regex("/api/.*") //bad
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): the annotation is matched by its simple name Bean, so an annotation Bean of another package exempts too (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class FilterConfig {
+    @my.company.Bean
+    fun filter() = Regex("/api/.*")
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a Regex in the property initializer or init block of a local class in a @Bean function is exempt, also when the local class is instantiated many times (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class FilterConfig {
+
+    @Bean
+    fun propertyFactory(): () -> Any {
+        class Local {
+            val regex = Regex("/api/.*")
+        }
+        return { Local() }
+    }
+
+    @Bean
+    fun initFactory(): () -> Any {
+        class Local {
+            val regex: Regex
+            init {
+                regex = Regex("/api/.*")
+            }
+        }
+        return { Local() }
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>An annotation Marker nested in Scope is not the Scope annotation: the @Bean function stays exempt</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class FilterConfig {
+    @Bean
+    @Scope.Marker
+    fun filter() = Regex("/api/.*")
+}
+]]></code>
+    </test-code>
 </test-data>

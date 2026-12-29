@@ -137,8 +137,8 @@ class Foo {
 let $runsOnce := function($node as node()) as xs:boolean {
     exists($node/ancestor::*[self::FunctionDeclaration or self::LambdaLiteral or self::LoopStatement
                              or self::AnonymousFunction or self::Getter or self::Setter][1]
-        [Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text = 'Bean']
-        [not(Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType/SimpleIdentifier/T-Identifier/@Text
+        [Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType[last()]/SimpleIdentifier/T-Identifier/@Text = 'Bean']
+        [not(Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType[last()]/SimpleIdentifier/T-Identifier/@Text
              = ('Scope', 'RequestScope', 'SessionScope'))])
 }
 return
