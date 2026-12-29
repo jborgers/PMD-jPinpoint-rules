@@ -191,4 +191,41 @@ class ConstantNamedIt {
 ]]></code>
     </test-code>
 
+    <test-code>
+        <description>violation: a member with the same name as a parameter is not that parameter</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>3,4,5,6</expected-linenumbers>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+fun lambdaParameter(names: List<String>) = names.map { regex -> Pattern.compile(Config.regex) } // bad
+fun functionParameter(regex: String) = Pattern.compile(Config.regex) // bad
+fun template(regex: String) = Pattern.compile("a${Config.regex}") // bad
+fun implicitIt(names: List<String>) = names.map { Pattern.compile(Config.it) } // bad
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: a member of a parameter is dynamic</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+fun member(config: Cfg) = Pattern.compile(config.regex)
+fun template(config: Cfg) = Pattern.compile("a${config.regex}")
+fun implicitIt(configs: List<Cfg>) = configs.map { Pattern.compile(it.regex) }
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a constant named it in a lambda without parameters is seen as the implicit parameter it, since syntax cannot tell whether the lambda has one (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+private val it = "[A-Z]+"
+
+fun build() = run { Pattern.compile(it) }
+        ]]></code>
+    </test-code>
 </test-data>
