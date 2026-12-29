@@ -634,4 +634,67 @@ class FilterConfig {
 }
 ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Regex in a @Bean function is still flagged in an anonymous function, a getter and a setter: they run on every call</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>10,15,21</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+interface Holder {
+    val regex: Regex
+}
+
+class FilterConfig {
+
+    @Bean
+    fun anonymousFunction() = fun() = Regex("/api/.*") //bad
+
+    @Bean
+    fun getter() = object : Holder {
+        override val regex: Regex
+            get() = Regex("/api/.*") //bad
+    }
+
+    @Bean
+    fun setter() = object {
+        var text: String = ""
+            set(value) { field = if (Regex("/api/.*").matches(value)) value else "" } //bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>toRegex in a @Bean function runs once, no violation (#688); in a plain function and in a local function of a @Bean function it is flagged</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>12,19</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+class FilterConfig {
+
+    @Bean
+    fun toRegexBean(): Regex {
+        val regex = "/v2/.*".toRegex()
+        return regex
+    }
+
+    fun toRegexPlain(): Regex {
+        val regex = "/v2/.*".toRegex() //bad
+        return regex
+    }
+
+    @Bean
+    fun localFunction(): Regex {
+        fun compile(): Regex {
+            val regex = "/v3/.*".toRegex() //bad
+            return regex
+        }
+        return compile()
+    }
+}
+]]></code>
+    </test-code>
 </test-data>
