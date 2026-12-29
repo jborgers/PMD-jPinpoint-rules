@@ -411,10 +411,12 @@ object GoodAvoidRecompilingXPathExpressionKt {
 
 /TopLevelObject//Expression//T-Identifier[
     (@Text='DateTimeFormatter' or @Text='DateTimeFormat' or @Text='DateTimeFormatterBuilder' or @Text='ISODateTimeFormat')
-     (: val is "final" and is allowed in CompanionObject and in object (singleton) outside a function :)
+     (: val is "final" and is allowed when owned by a (companion) object: not in a function or nested class, and not in a stored lambda :)
      and (not(ancestor::PropertyDeclaration/T-VAL)
           or (ancestor::PropertyDeclaration/T-VAL
-              and not(ancestor::CompanionObject or (ancestor::ObjectDeclaration and not(ancestor::FunctionBody)))))
+              and (not(ancestor::*[self::CompanionObject or self::ObjectDeclaration or self::ClassDeclaration or self::FunctionBody][1]
+                      [self::CompanionObject or self::ObjectDeclaration])
+                   or ancestor::LambdaLiteral[not(parent::AnnotatedLambda)])))
      (: and 'final static' is allowed, top level, field outside of class/object :)
      and (ancestor::ClassDeclaration or ancestor::ObjectDeclaration)
      (: do not match explicit type declarations :)
@@ -424,7 +426,7 @@ object GoodAvoidRecompilingXPathExpressionKt {
      (: variable class params are allowed in val fields :)
      and (not(ancestor::PropertyDeclaration/T-VAL) or not(ancestor::PrefixUnaryExpression//ValueArgument[.//T-Identifier[@Text = ancestor::ClassDeclaration//ClassParameters/ClassParameter/SimpleIdentifier/T-Identifier/@Text]]))
      (: not when like DateTimeFormatter.ISO_DATE_TIME, a constant, outside of a val too :)
-     and not(ancestor::PostfixUnaryExpression[1][count(PostfixUnarySuffix) = 1])
+     and not(ancestor::PostfixUnaryExpression[1][count(PostfixUnarySuffix) = 1][PostfixUnarySuffix/NavigationSuffix])
 ]
 |
 (: java.time.format.DateTimeFormatter variable params are allowed in field init in constructors if val :)

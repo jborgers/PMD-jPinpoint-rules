@@ -308,4 +308,80 @@ object DateUtil {
 }
 ]]></code>
     </test-code>
+
+    <test-code>
+        <description>violation: class nested in object or companion object, stored lambda, function in companion object</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>6,9,15,19</expected-linenumbers>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+
+object Formats {
+    class Holder {
+        val formatter = DateTimeFormatter.ofPattern("yyyyMMdd") // bad
+    }
+
+    val supplier = { DateTimeFormatter.ofPattern("yyyyMMdd") } // bad
+}
+
+class Service {
+    companion object {
+        class Holder {
+            val formatter = DateTimeFormatter.ofPattern("yyyyMMdd") // bad
+        }
+
+        fun create(): DateTimeFormatter {
+            val formatter = DateTimeFormatter.ofPattern("yyyyMMdd") // bad
+            return formatter
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: bare constructor call of the builder</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+
+class Factory {
+    fun builder() = DateTimeFormatterBuilder() // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: lazy and run in object, object nested in object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+
+object Formats {
+    val lazyFormatter by lazy { DateTimeFormatter.ofPattern("yyyyMMdd") }
+    val runFormatter = run { DateTimeFormatter.ofPattern("yyyyMMdd") }
+
+    object Nested {
+        val formatter = DateTimeFormatter.ofPattern("yyyyMMdd")
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a lambda passed to a call, like a Supplier in an object, is exempt since syntax cannot tell whether the call runs it once (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+
+object Formats {
+    val supplier = java.util.function.Supplier { DateTimeFormatter.ofPattern("yyyyMMdd") }
+}
+        ]]></code>
+    </test-code>
 </test-data>
