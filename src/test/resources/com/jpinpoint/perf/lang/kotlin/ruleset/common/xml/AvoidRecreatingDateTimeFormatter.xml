@@ -384,4 +384,62 @@ object Formats {
 }
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>no violation: lazy and run with the lambda as argument in object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+object Formats {
+    val initializer by lazy(initializer = { DateTimeFormatter.ofPattern("yyyyMMdd") })
+    val parenthesized by lazy({ DateTimeFormatter.ofPattern("yyyyMMdd") })
+    val withMode by lazy(LazyThreadSafetyMode.NONE, { DateTimeFormatter.ofPattern("yyyyMMdd") })
+    val ran = run({ DateTimeFormatter.ofPattern("yyyyMMdd") })
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: parenthesized constant as receiver creates a formatter on each call</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>5,6</expected-linenumbers>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+class Formats {
+    fun zoned() = (DateTimeFormatter.ISO_DATE).withZone(ZoneOffset.UTC) // bad
+    fun nested() = ((DateTimeFormatter.ISO_DATE)).withZone(ZoneOffset.UTC) // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: constant as argument, also in parentheses</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+class Formats {
+    fun plain(date: LocalDate) = date.format((DateTimeFormatter.ISO_DATE))
+    fun chained(date: LocalDate) = (date.format(DateTimeFormatter.ISO_DATE)).length
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a lambda passed as argument is exempt, also when it is only stored, like in listOf in an object (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+object Formats {
+    val suppliers = listOf({ DateTimeFormatter.ofPattern("yyyyMMdd") })
+}
+        ]]></code>
+    </test-code>
 </test-data>

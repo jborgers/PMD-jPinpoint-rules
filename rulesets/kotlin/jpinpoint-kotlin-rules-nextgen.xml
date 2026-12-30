@@ -427,7 +427,7 @@ object GoodAvoidRecompilingXPathExpressionKt {
           or (ancestor::PropertyDeclaration/T-VAL
               and (not(ancestor::*[self::CompanionObject or self::ObjectDeclaration or self::ClassDeclaration or self::FunctionBody][1]
                       [self::CompanionObject or self::ObjectDeclaration])
-                   or ancestor::LambdaLiteral[not(parent::AnnotatedLambda)])))
+                   or ancestor::LambdaLiteral[not(parent::AnnotatedLambda or ancestor::ValueArgument)])))
      (: and 'final static' is allowed, top level, field outside of class/object :)
      and (ancestor::ClassDeclaration or ancestor::ObjectDeclaration)
      (: do not match explicit type declarations :)
@@ -437,7 +437,9 @@ object GoodAvoidRecompilingXPathExpressionKt {
      (: variable class params are allowed in val fields :)
      and (not(ancestor::PropertyDeclaration/T-VAL) or not(ancestor::PrefixUnaryExpression//ValueArgument[.//T-Identifier[@Text = ancestor::ClassDeclaration//ClassParameters/ClassParameter/SimpleIdentifier/T-Identifier/@Text]]))
      (: not when like DateTimeFormatter.ISO_DATE_TIME, a constant, outside of a val too :)
-     and not(ancestor::PostfixUnaryExpression[1][count(PostfixUnarySuffix) = 1][PostfixUnarySuffix/NavigationSuffix])
+     and not(ancestor::PostfixUnaryExpression[1][count(PostfixUnarySuffix) = 1][PostfixUnarySuffix/NavigationSuffix]
+         (: unless in parentheses it is the receiver of a next call, like (X.ISO_DATE).withZone(z) :)
+         [not(ancestor::ParenthesizedExpression[parent::PrimaryExpression/parent::PostfixUnaryExpression/PostfixUnarySuffix][not(.//ValueArgument)])])
 ]
 |
 (: java.time.format.DateTimeFormatter variable params are allowed in field init in constructors if val :)
