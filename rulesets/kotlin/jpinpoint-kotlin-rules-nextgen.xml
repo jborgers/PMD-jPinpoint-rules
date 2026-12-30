@@ -300,7 +300,7 @@ and not(
                   ancestor::LambdaLiteral/LambdaParameters//VariableDeclaration/SimpleIdentifier/T-Identifier/@Text,
                   if (ancestor::LambdaLiteral[not(LambdaParameters)]) then 'it' else ())
   return
-    ((../../..//ValueArgument)[1]//PostfixUnaryExpression//T-Identifier[not(ancestor::NavigationSuffix)] | (../../..//ValueArgument)[1]//T-LineStrRef)[
+    ((../../..//ValueArgument)[1]//PostfixUnaryExpression//T-Identifier[not(ancestor::NavigationSuffix)] | (../../..//ValueArgument)[1]//T-LineStrRef | (../../..//ValueArgument)[1]//T-MultiLineStrRef)[
       @Text = $params
       or (some $x in $params satisfies @Text = concat('$', $x))
     ]

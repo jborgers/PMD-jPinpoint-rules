@@ -228,4 +228,29 @@ private val it = "[A-Z]+"
 fun build() = run { Pattern.compile(it) }
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>no violation: raw string template with a parameter</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+fun direct(regex: String) = Pattern.compile("""^$regex$""")
+fun lambdaParameter(names: List<String>) = names.map { regex -> Pattern.compile("""^$regex""") }
+fun implicitIt(names: List<String>) = names.map { Pattern.compile("""^$it""") }
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: raw string template with a constant</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+const val NAME = "a"
+
+fun compile(other: String) = Pattern.compile("""^$NAME""") // bad
+        ]]></code>
+    </test-code>
 </test-data>
