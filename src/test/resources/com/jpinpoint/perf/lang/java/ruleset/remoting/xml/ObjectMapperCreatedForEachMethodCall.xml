@@ -387,4 +387,106 @@ class Cfg {
 }
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>violation: a bean method with a non singleton scope runs on every lookup</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>15,21,27</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Scope;
+import org.springframework.web.context.annotation.RequestScope;
+import org.springframework.web.context.annotation.SessionScope;
+
+@Configuration
+class Cfg {
+    @Bean
+    @Scope("prototype")
+    ObjectMapper prototype() {
+        return new ObjectMapper(); // bad
+    }
+
+    @Bean
+    @RequestScope
+    ObjectMapper request() {
+        return new ObjectMapper(); // bad
+    }
+
+    @Bean
+    @SessionScope
+    ObjectMapper session() {
+        return new ObjectMapper(); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: an init method of a prototype or request scoped class runs for every instance</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>16,26</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Scope;
+import org.springframework.web.context.annotation.RequestScope;
+import org.springframework.web.context.annotation.SessionScope;
+
+@Scope("prototype")
+class PrototypeService {
+    private ObjectMapper mapper;
+
+    @PostConstruct
+    void init() {
+        mapper = new ObjectMapper(); // bad
+    }
+}
+
+@RequestScope
+class RequestService {
+    private ObjectMapper mapper;
+
+    @PostConstruct
+    void init() {
+        mapper = new ObjectMapper(); // bad
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: explicit singleton scope</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Scope;
+import org.springframework.web.context.annotation.RequestScope;
+import org.springframework.web.context.annotation.SessionScope;
+
+class Cfg {
+    @Bean
+    @Scope("singleton")
+    ObjectMapper literal() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    @Scope(ConfigurableBeanFactory.SCOPE_SINGLETON)
+    ObjectMapper constant() {
+        return new ObjectMapper();
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>

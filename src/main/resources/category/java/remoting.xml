@@ -95,7 +95,7 @@ class Good {
             Solution: Since ObjectMapper/JsonMapper objects are thread-safe after configuration in one thread, they can
             be shared afterward between requests and reused. So, reuse created instances, from a static field.
             This includes Jackson 3 (tools.jackson), ObjectMapper.copy() and the Spring Jackson2ObjectMapperBuilder.build().
-            Methods annotated with @Bean or @PostConstruct, and methods in a @Configuration class, are not reported: they run once. A lambda in such a method is reported.
+            Methods annotated with @Bean or @PostConstruct, and methods in a @Configuration class, are not reported: they run once. A lambda in such a method is reported, and so is a method or class with a non singleton scope.
             (jpinpoint-rules)
         </description>
         <priority>2</priority>
@@ -103,15 +103,24 @@ class Good {
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-high" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
-(: ObjectMapper constructor called in a method :)
-//MethodDeclaration//ConstructorCall[(pmd-java:typeIs('com.fasterxml.jackson.databind.ObjectMapper') or pmd-java:typeIs('tools.jackson.databind.ObjectMapper')) and
-    (: configuration is assumed to be called only once :)
-    not(ancestor::ClassDeclaration[1][pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')])
-    (: a bean method and an init method run once for a bean, a lambda or method in it does not :)
-    and not(ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][
+(: a configuration class is assumed to be called only once, a bean method and an init method run once for a bean,
+   a lambda or method in it does not. With a non singleton scope the bean is created again and again. :)
+let $runsOnce := function($node as node()) as xs:boolean {
+    ($node/ancestor::ClassDeclaration[1][pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')]
+     or $node/ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][
         pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')
         or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')
         or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
+    and empty(($node/ancestor::MethodDeclaration[1] | $node/ancestor::ClassDeclaration[1])/ModifierList/Annotation[
+        pmd-java:typeIs('org.springframework.web.context.annotation.RequestScope')
+        or pmd-java:typeIs('org.springframework.web.context.annotation.SessionScope')
+        or pmd-java:typeIs('org.springframework.context.annotation.Scope')
+           and empty(.//StringLiteral[@LiteralText='"singleton"'] | .//FieldAccess[@Name='SCOPE_SINGLETON'])])
+}
+return (
+(: ObjectMapper constructor called in a method :)
+//MethodDeclaration//ConstructorCall[(pmd-java:typeIs('com.fasterxml.jackson.databind.ObjectMapper') or pmd-java:typeIs('tools.jackson.databind.ObjectMapper')) and
+    not($runsOnce(.))
 ],
 (: a violation for both builder() and build() method because both can be expensive :)
 //MethodDeclaration//MethodCall[(pmd-java:matchesSig('com.fasterxml.jackson.databind.json.JsonMapper#builder()') or pmd-java:matchesSig('com.fasterxml.jackson.databind.cfg.MapperBuilder#build()')
@@ -120,14 +129,9 @@ class Good {
     (: a copy of an existing mapper, the Spring builder :)
     or pmd-java:matchesSig('com.fasterxml.jackson.databind.ObjectMapper#copy()')
     or pmd-java:matchesSig('org.springframework.http.converter.json.Jackson2ObjectMapperBuilder#build()')) and
-    (: configuration is assumed to be called only once :)
-    not(ancestor::ClassDeclaration[1][pmd-java:hasAnnotation('org.springframework.context.annotation.Configuration')])
-    (: a bean method and an init method run once for a bean, a lambda or method in it does not :)
-    and not(ancestor::*[self::MethodDeclaration or self::LambdaExpression][1][
-        pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')
-        or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')
-        or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
+    not($runsOnce(.))
 ]
+)
         ]]></value>
             </property>
         </properties>
