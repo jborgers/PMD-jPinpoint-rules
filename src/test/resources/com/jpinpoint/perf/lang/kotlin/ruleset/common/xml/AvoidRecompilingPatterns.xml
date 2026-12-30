@@ -133,4 +133,144 @@ class Rule(val name: String, val regex: String) {
 ]]></code>
     </test-code>
 
+    <test-code>
+        <description>no violation: the pattern is built from a lambda parameter, implicit it or named, also in a template</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+class Wildcards {
+    fun implicit(names: List<String>): List<Pattern> = names.map { Pattern.compile(it) }
+
+    fun named(names: List<String>): List<Pattern> = names.map { name -> Pattern.compile(name) }
+
+    fun template(names: List<String>): List<Pattern> = names.map { name -> Pattern.compile("^$name$") }
+
+    fun templateIt(names: List<String>): List<Pattern> = names.map { Pattern.compile("^$it$") }
+
+    fun chained(names: List<String>): List<Pattern> = names.map { Pattern.compile(it.replace(".", "\\.")) }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a lambda with a parameter that is not used in the pattern, and an unrelated name</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>5,6,7</expected-linenumbers>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+class Constants {
+    fun unused(names: List<String>) {
+        names.map { name -> Pattern.compile("[A-Z]+") } // bad
+        names.map { Pattern.compile("[a-z]+") } // bad
+        names.map { name -> Pattern.compile("name") } // bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a constant named it outside a lambda is no lambda parameter</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>7,11</expected-linenumbers>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+class ConstantNamedIt {
+    private val it = "[A-Z]+"
+
+    fun build(): Pattern {
+        return Pattern.compile(it) // bad
+    }
+
+    fun inLambdaWithNamedParameter(names: List<String>): List<Pattern> {
+        return names.map { name -> Pattern.compile(it) } // bad: it is the constant, the lambda has a named parameter
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: a member with the same name as a parameter is not that parameter</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>3,4,5,6</expected-linenumbers>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+fun lambdaParameter(names: List<String>) = names.map { regex -> Pattern.compile(Config.regex) } // bad
+fun functionParameter(regex: String) = Pattern.compile(Config.regex) // bad
+fun template(regex: String) = Pattern.compile("a${Config.regex}") // bad
+fun implicitIt(names: List<String>) = names.map { Pattern.compile(Config.it) } // bad
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: a member of a parameter is dynamic</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+fun member(config: Cfg) = Pattern.compile(config.regex)
+fun template(config: Cfg) = Pattern.compile("a${config.regex}")
+fun implicitIt(configs: List<Cfg>) = configs.map { Pattern.compile(it.regex) }
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a constant named it in a lambda without parameters is seen as the implicit parameter it, since syntax cannot tell whether the lambda has one (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+private val it = "[A-Z]+"
+
+fun build() = run { Pattern.compile(it) }
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: raw string template with a parameter</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+fun direct(regex: String) = Pattern.compile("""^$regex$""")
+fun lambdaParameter(names: List<String>) = names.map { regex -> Pattern.compile("""^$regex""") }
+fun implicitIt(names: List<String>) = names.map { Pattern.compile("""^$it""") }
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: raw string template with a constant</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+const val NAME = "a"
+
+fun compile(other: String) = Pattern.compile("""^$NAME""") // bad
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a local constant that shadows a parameter is seen as the parameter, since that needs scope resolution (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+fun lambdaParameter(names: List<String>) = names.map { regex ->
+    run {
+        val regex = "a+"
+        Pattern.compile(regex)
+    }
+}
+
+fun functionParameter(regex: String) = run {
+    val regex = "a+"
+    Pattern.compile(regex)
+}
+        ]]></code>
+    </test-code>
 </test-data>
