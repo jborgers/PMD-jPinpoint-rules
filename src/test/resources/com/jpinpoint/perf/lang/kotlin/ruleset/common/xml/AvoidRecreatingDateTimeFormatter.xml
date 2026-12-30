@@ -442,4 +442,20 @@ object Formats {
 }
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>violation: stored lambda inside a lambda that is passed as argument</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+
+object Formats {
+    val supplier = run({
+        val stored = { DateTimeFormatter.ofPattern("yyyyMMdd") } // bad
+        stored
+    })
+}
+        ]]></code>
+    </test-code>
 </test-data>

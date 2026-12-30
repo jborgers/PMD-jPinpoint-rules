@@ -427,7 +427,8 @@ object GoodAvoidRecompilingXPathExpressionKt {
           or (ancestor::PropertyDeclaration/T-VAL
               and (not(ancestor::*[self::CompanionObject or self::ObjectDeclaration or self::ClassDeclaration or self::FunctionBody][1]
                       [self::CompanionObject or self::ObjectDeclaration])
-                   or ancestor::LambdaLiteral[not(parent::AnnotatedLambda or ancestor::ValueArgument)])))
+                   or ancestor::LambdaLiteral[not(parent::AnnotatedLambda
+                                                 or ancestor::*[self::ValueArgument or self::LambdaLiteral or self::PropertyDeclaration][1][self::ValueArgument])])))
      (: and 'final static' is allowed, top level, field outside of class/object :)
      and (ancestor::ClassDeclaration or ancestor::ObjectDeclaration)
      (: do not match explicit type declarations :)
