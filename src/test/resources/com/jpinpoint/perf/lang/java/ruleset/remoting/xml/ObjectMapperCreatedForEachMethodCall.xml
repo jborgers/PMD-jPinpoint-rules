@@ -367,4 +367,24 @@ class LambdaInBeanMethod {
 }
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a mapper in a field initializer of a local class in a @Bean method is not reported, also when the class is instantiated many times (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.annotation.Bean;
+import java.util.function.Supplier;
+
+class Cfg {
+    @Bean
+    Supplier<Object> factory() {
+        class Local {
+            final ObjectMapper mapper = new ObjectMapper();
+        }
+        return () -> new Local();
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>
