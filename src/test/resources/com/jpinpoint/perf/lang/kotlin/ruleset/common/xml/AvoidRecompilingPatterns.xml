@@ -253,4 +253,24 @@ const val NAME = "a"
 fun compile(other: String) = Pattern.compile("""^$NAME""") // bad
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a local constant that shadows a parameter is seen as the parameter, since that needs scope resolution (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.util.regex.Pattern
+
+fun lambdaParameter(names: List<String>) = names.map { regex ->
+    run {
+        val regex = "a+"
+        Pattern.compile(regex)
+    }
+}
+
+fun functionParameter(regex: String) = run {
+    val regex = "a+"
+    Pattern.compile(regex)
+}
+        ]]></code>
+    </test-code>
 </test-data>
