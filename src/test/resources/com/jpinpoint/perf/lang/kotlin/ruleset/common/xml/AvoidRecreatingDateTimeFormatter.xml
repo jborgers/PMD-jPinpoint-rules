@@ -261,4 +261,215 @@ class Issue617 {
      ]]></code>
     </test-code>
 
+    <test-code>
+        <description>Fix Request: false positive in AvoidRecreatingDateTimeFormatter for Kotlin #669, val in object is a constant and DateTimeFormatter constant is no creation</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+object DateUtil {
+    private const val ISO8601_PATTERN = "yyyyMMdd'T'HHmmss'Z'"
+    private val DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern(ISO8601_PATTERN)
+    private val ALL_FORMATTERS = listOf(DateTimeFormatter.ofPattern("yyyyMMdd"))
+
+    fun formatISO8601(dateTime: ZonedDateTime): String =
+        dateTime.withZoneSameInstant(ZoneOffset.UTC)
+            .format(DATE_TIME_FORMATTER)
+}
+
+class Rule(val name: String, val date: LocalDate?)
+
+class RuleFormatter {
+    fun originalDate(rule: Rule): String? =
+        rule.date?.format(DateTimeFormatter.ISO_DATE)
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>DateTimeFormatter created in a function of an object, in a var of an object and as call argument is still flagged</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>4,7,11</expected-linenumbers>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+
+object DateUtil {
+    private var mutableFormatter = DateTimeFormatter.ofPattern("yyyyMMdd") //bad
+
+    fun localFormatter(): String {
+        val formatter = DateTimeFormatter.ofPattern("yyyyMMdd") //bad
+        return formatter.toString()
+    }
+
+    fun wrapped() = listOf(DateTimeFormatter.ofPattern("yyyyMMdd")) //bad
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: class nested in object or companion object, stored lambda, function in companion object</description>
+        <expected-problems>4</expected-problems>
+        <expected-linenumbers>6,9,15,19</expected-linenumbers>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+
+object Formats {
+    class Holder {
+        val formatter = DateTimeFormatter.ofPattern("yyyyMMdd") // bad
+    }
+
+    val supplier = { DateTimeFormatter.ofPattern("yyyyMMdd") } // bad
+}
+
+class Service {
+    companion object {
+        class Holder {
+            val formatter = DateTimeFormatter.ofPattern("yyyyMMdd") // bad
+        }
+
+        fun create(): DateTimeFormatter {
+            val formatter = DateTimeFormatter.ofPattern("yyyyMMdd") // bad
+            return formatter
+        }
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: bare constructor call of the builder</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+
+class Factory {
+    fun builder() = DateTimeFormatterBuilder() // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: lazy and run in object, object nested in object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+
+object Formats {
+    val lazyFormatter by lazy { DateTimeFormatter.ofPattern("yyyyMMdd") }
+    val runFormatter = run { DateTimeFormatter.ofPattern("yyyyMMdd") }
+
+    object Nested {
+        val formatter = DateTimeFormatter.ofPattern("yyyyMMdd")
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a lambda passed to a call, like a Supplier in an object, is exempt since syntax cannot tell whether the call runs it once (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+
+object Formats {
+    val supplier = java.util.function.Supplier { DateTimeFormatter.ofPattern("yyyyMMdd") }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: lazy and run with the lambda as argument in object</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+object Formats {
+    val initializer by lazy(initializer = { DateTimeFormatter.ofPattern("yyyyMMdd") })
+    val parenthesized by lazy({ DateTimeFormatter.ofPattern("yyyyMMdd") })
+    val withMode by lazy(LazyThreadSafetyMode.NONE, { DateTimeFormatter.ofPattern("yyyyMMdd") })
+    val ran = run({ DateTimeFormatter.ofPattern("yyyyMMdd") })
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: parenthesized constant as receiver creates a formatter on each call</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>5,6</expected-linenumbers>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+class Formats {
+    fun zoned() = (DateTimeFormatter.ISO_DATE).withZone(ZoneOffset.UTC) // bad
+    fun nested() = ((DateTimeFormatter.ISO_DATE)).withZone(ZoneOffset.UTC) // bad
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: constant as argument, also in parentheses</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+class Formats {
+    fun plain(date: LocalDate) = date.format((DateTimeFormatter.ISO_DATE))
+    fun chained(date: LocalDate) = (date.format(DateTimeFormatter.ISO_DATE)).length
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a lambda passed as argument is exempt, also when it is only stored, like in listOf in an object (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+object Formats {
+    val suppliers = listOf({ DateTimeFormatter.ofPattern("yyyyMMdd") })
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: stored lambda inside a lambda that is passed as argument</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import java.time.format.DateTimeFormatter
+
+object Formats {
+    val supplier = run({
+        val stored = { DateTimeFormatter.ofPattern("yyyyMMdd") } // bad
+        stored
+    })
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: parenthesized expression with a call and a constant as receiver</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+class Formats {
+    fun zoned(source: Source) = (source.find(1) ?: DateTimeFormatter.ISO_DATE).withZone(ZoneOffset.UTC) // bad
+}
+        ]]></code>
+    </test-code>
 </test-data>
