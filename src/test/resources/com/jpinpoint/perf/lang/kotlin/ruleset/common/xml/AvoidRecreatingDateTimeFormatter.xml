@@ -458,4 +458,18 @@ object Formats {
 }
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>violation: parenthesized expression with a call and a constant as receiver</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>5</expected-linenumbers>
+        <code><![CDATA[
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+class Formats {
+    fun zoned(source: Source) = (source.find(1) ?: DateTimeFormatter.ISO_DATE).withZone(ZoneOffset.UTC) // bad
+}
+        ]]></code>
+    </test-code>
 </test-data>
