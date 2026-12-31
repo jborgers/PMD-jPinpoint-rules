@@ -520,4 +520,260 @@ class Foo() {
 }
 ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Fix Request: false positive in AvoidImplicitlyRecompilingRegex for Kotlin #688, Regex in @Bean function runs once</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+
+class RegexFilter(val regex: Regex)
+
+@Configuration
+class FilterConfig {
+
+    @Bean
+    fun expressionBodyFilter() = RegexFilter(Regex("/api/.*"))
+
+    @Bean(name = ["namedFilter"])
+    fun blockBodyFilter(): RegexFilter {
+        return RegexFilter(Regex("/v1/.*"))
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Regex in a lambda in a @Bean function is not exempt: lambda runs on every call, and a function without @Bean is not exempt</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>9,12</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+class RegexFilter(val matcher: (String) -> Boolean)
+
+class FilterConfig {
+
+    @Bean
+    fun lambdaFilter() = RegexFilter { path ->
+        Regex("/api/.*").matches(path) //bad
+    }
+
+    fun plainFilter() = RegexFilter(Regex("/api/.*")::matches) //bad
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation, #688): a Regex in a lambda of a @Bean function is still flagged, also when the lambda runs once like in apply. The rule does not know if or how often the lambda is called.</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>8</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+class RegexFilter { var pattern: Regex? = null }
+
+class FilterConfig {
+
+    @Bean
+    fun appliedFilter() = RegexFilter().apply { pattern = Regex("/api/.*") } // known false positive
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Regex in a @Bean function is still flagged in a loop and in a non-singleton scope, and when Bean is only in an annotation argument</description>
+        <expected-problems>7</expected-problems>
+        <expected-linenumbers>11,16,22,30,36,40,44</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Scope
+import org.springframework.web.context.annotation.RequestScope
+import org.springframework.web.context.annotation.SessionScope
+
+annotation class Marker(val value: String)
+
+class FilterConfig {
+
+    @Marker(Bean.TAG)
+    fun annotationArgument() = Regex("/api/.*") //bad
+
+    @Bean
+    fun forLoop() {
+        for (count in 1..3) {
+            Regex("/api/.*").matches("/api/v1") //bad
+        }
+    }
+
+    @Bean
+    fun whileLoop() {
+        while (Regex("/api/.*").matches("/api/v1")) { //bad
+            break
+        }
+    }
+
+    @Bean
+    fun doWhileLoop() {
+        do {
+            Regex("/api/.*").matches("/api/v1") //bad
+        } while (false)
+    }
+
+    @Bean
+    @Scope("prototype")
+    fun prototypeBean() = Regex("/api/.*") //bad
+
+    @Bean
+    @RequestScope
+    fun requestBean() = Regex("/api/.*") //bad
+
+    @Bean
+    @SessionScope
+    fun sessionBean() = Regex("/api/.*") //bad
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Regex in a @Bean function is still flagged in an anonymous function, a getter and a setter: they run on every call</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>10,15,21</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+interface Holder {
+    val regex: Regex
+}
+
+class FilterConfig {
+
+    @Bean
+    fun anonymousFunction() = fun() = Regex("/api/.*") //bad
+
+    @Bean
+    fun getter() = object : Holder {
+        override val regex: Regex
+            get() = Regex("/api/.*") //bad
+    }
+
+    @Bean
+    fun setter() = object {
+        var text: String = ""
+            set(value) { field = if (Regex("/api/.*").matches(value)) value else "" } //bad
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>toRegex in a @Bean function runs once, no violation (#688); in a plain function and in a local function of a @Bean function it is flagged</description>
+        <expected-problems>2</expected-problems>
+        <expected-linenumbers>12,19</expected-linenumbers>
+        <code><![CDATA[
+import org.springframework.context.annotation.Bean
+
+class FilterConfig {
+
+    @Bean
+    fun toRegexBean(): Regex {
+        val regex = "/v2/.*".toRegex()
+        return regex
+    }
+
+    fun toRegexPlain(): Regex {
+        val regex = "/v2/.*".toRegex() //bad
+        return regex
+    }
+
+    @Bean
+    fun localFunction(): Regex {
+        fun compile(): Regex {
+            val regex = "/v3/.*".toRegex() //bad
+            return regex
+        }
+        return compile()
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Only an annotation named Bean counts: @Bean.Marker is an annotation Marker nested in Bean, so the Regex is flagged</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class FilterConfig {
+    @Bean.Marker
+    fun filter() = Regex("/api/.*") //bad
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): the annotation is matched by its simple name Bean, so an annotation Bean of another package exempts too (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class FilterConfig {
+    @my.company.Bean
+    fun filter() = Regex("/api/.*")
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): a Regex in the property initializer or init block of a local class in a @Bean function is exempt, also when the local class is instantiated many times (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class FilterConfig {
+
+    @Bean
+    fun propertyFactory(): () -> Any {
+        class Local {
+            val regex = Regex("/api/.*")
+        }
+        return { Local() }
+    }
+
+    @Bean
+    fun initFactory(): () -> Any {
+        class Local {
+            val regex: Regex
+            init {
+                regex = Regex("/api/.*")
+            }
+        }
+        return { Local() }
+    }
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>An annotation Marker nested in Scope is not the Scope annotation: the @Bean function stays exempt</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+class FilterConfig {
+    @Bean
+    @Scope.Marker
+    fun filter() = Regex("/api/.*")
+}
+]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): grouped annotations are not read, a very rare syntax. A grouped Bean is reported (false positive), a grouped Scope does not cancel the exemption (false negative)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class FilterConfig {
+    @[Bean]
+    fun grouped() = Regex("/api/.*") // known false positive
+
+    @Bean
+    @[Scope("prototype")]
+    fun prototype() = Regex("/api/.*")
+}
+        ]]></code>
+    </test-code>
 </test-data>

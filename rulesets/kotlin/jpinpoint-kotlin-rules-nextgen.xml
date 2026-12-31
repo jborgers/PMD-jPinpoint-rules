@@ -130,8 +130,21 @@ class Foo {
             <property name="tags" value="cpu,jpinpoint-rule,performance,sustainability-medium" type="String" description="classification"/>
             <property name="xpath">
                 <value><![CDATA[
+(: Runs once when the code is in the body of a singleton @Bean function: nearest code that runs it is that function.
+   A lambda, loop, anonymous function, getter, setter or other function in it runs later or more than once.
+   A non-singleton scope creates the bean on every lookup. The annotation name is the type of the annotation
+   itself, not something in its arguments. :)
+let $runsOnce := function($node as node()) as xs:boolean {
+    exists($node/ancestor::*[self::FunctionDeclaration or self::LambdaLiteral or self::LoopStatement
+                             or self::AnonymousFunction or self::Getter or self::Setter][1]
+        [Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType[last()]/SimpleIdentifier/T-Identifier/@Text = 'Bean']
+        [not(Modifiers/Annotation/SingleAnnotation/UnescapedAnnotation/(UserType | ConstructorInvocation/UserType)/SimpleUserType[last()]/SimpleIdentifier/T-Identifier/@Text
+             = ('Scope', 'RequestScope', 'SessionScope'))])
+}
+return
 //FunctionDeclaration//PostfixUnaryExpression//SimpleIdentifier/T-Identifier[
     @Text='Regex'
+    and not($runsOnce(.))
     (: not called on fun parameter :)
     and not(ancestor::PostfixUnaryExpression//CallSuffix//PrimaryExpression//T-Identifier[
         @Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/T-Identifier/@Text])
@@ -155,6 +168,7 @@ class Foo {
 
 //FunctionDeclaration//PostfixUnaryExpression/PostfixUnarySuffix/NavigationSuffix/SimpleIdentifier/T-Identifier[
     @Text='toRegex'
+    and not($runsOnce(.))
     (: not called on function parameter :)
     and not(../../../../PrimaryExpression//T-Identifier[
         @Text = ancestor::FunctionDeclaration//FunctionValueParameter//Parameter/SimpleIdentifier/T-Identifier/@Text])
