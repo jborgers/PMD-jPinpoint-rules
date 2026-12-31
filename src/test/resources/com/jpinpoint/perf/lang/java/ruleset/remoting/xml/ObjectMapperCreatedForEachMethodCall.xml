@@ -603,4 +603,47 @@ class Cfg {
 }
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): scope constants are matched by name, so an alias of SCOPE_SINGLETON is reported (false positive)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>12</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Scope;
+
+class Cfg {
+    static final String ONCE = ConfigurableBeanFactory.SCOPE_SINGLETON;
+
+    @Bean
+    @Scope(ONCE)
+    ObjectMapper mapper() {
+        return new ObjectMapper(); // known false positive
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): scope constants are matched by name, so an own constant SCOPE_SINGLETON with another value is not reported (false negative)</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Scope;
+
+class Cfg {
+    static final String SCOPE_SINGLETON = "prototype";
+
+    @Bean
+    @Scope(SCOPE_SINGLETON)
+    ObjectMapper mapper() {
+        return new ObjectMapper();
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>
