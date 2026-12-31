@@ -760,4 +760,20 @@ class FilterConfig {
 }
 ]]></code>
     </test-code>
+
+    <test-code>
+        <description>Pinning test (known limitation): grouped annotations are not read, a very rare syntax. A grouped Bean is reported (false positive), a grouped Scope does not cancel the exemption (false negative)</description>
+        <expected-problems>1</expected-problems>
+        <expected-linenumbers>3</expected-linenumbers>
+        <code><![CDATA[
+class FilterConfig {
+    @[Bean]
+    fun grouped() = Regex("/api/.*") // known false positive
+
+    @Bean
+    @[Scope("prototype")]
+    fun prototype() = Regex("/api/.*")
+}
+        ]]></code>
+    </test-code>
 </test-data>
