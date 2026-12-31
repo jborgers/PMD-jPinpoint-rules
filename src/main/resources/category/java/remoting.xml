@@ -111,11 +111,19 @@ let $runsOnce := function($node as node()) as xs:boolean {
         pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')
         or pmd-java:hasAnnotation('jakarta.annotation.PostConstruct')
         or pmd-java:hasAnnotation('javax.annotation.PostConstruct')])
-    and empty(($node/ancestor::MethodDeclaration[1] | $node/ancestor::ClassDeclaration[1])/ModifierList/Annotation[
-        pmd-java:typeIs('org.springframework.web.context.annotation.RequestScope')
-        or pmd-java:typeIs('org.springframework.web.context.annotation.SessionScope')
-        or pmd-java:typeIs('org.springframework.context.annotation.Scope')
-           and empty(.//StringLiteral[@LiteralText='"singleton"'] | .//FieldAccess[@Name='SCOPE_SINGLETON'])])
+    and (
+        (: the scope of a bean is on its bean method, else it is on the class. An omitted or empty scope is singleton. :)
+        let $method := $node/ancestor::MethodDeclaration[1],
+            $scoped := if ($method[pmd-java:hasAnnotation('org.springframework.context.annotation.Bean')])
+                       then $method else $node/ancestor::ClassDeclaration[1],
+            $annotations := $scoped/ModifierList/Annotation,
+            $singletonConstants := $node/ancestor::ClassDeclaration/ClassBody/FieldDeclaration/VariableDeclarator
+                                   [StringLiteral[@LiteralText='"singleton"']]/VariableId/@Name
+        return empty($annotations[pmd-java:typeIs('org.springframework.web.context.annotation.RequestScope')
+                                  or pmd-java:typeIs('org.springframework.web.context.annotation.SessionScope')])
+           and empty($annotations[pmd-java:typeIs('org.springframework.context.annotation.Scope')]
+                     /AnnotationMemberList/MemberValuePair[@Name=('value','scopeName')]/*
+                     [not(@LiteralText=('"singleton"','""') or @Name='SCOPE_SINGLETON' or @Name=$singletonConstants)]))
 }
 return (
 (: ObjectMapper constructor called in a method :)

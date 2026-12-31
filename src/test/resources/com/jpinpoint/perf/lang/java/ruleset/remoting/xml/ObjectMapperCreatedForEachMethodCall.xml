@@ -489,4 +489,118 @@ class Cfg {
 }
         ]]></code>
     </test-code>
+
+    <test-code>
+        <description>no violation: the scope of the class is for the factory, a bean method has its own scope</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Scope;
+import org.springframework.context.annotation.ScopedProxyMode;
+
+import static org.springframework.beans.factory.config.ConfigurableBeanFactory.SCOPE_PROTOTYPE;
+import static org.springframework.beans.factory.config.ConfigurableBeanFactory.SCOPE_SINGLETON;
+
+@Scope("prototype")
+class Factory {
+    @Bean
+    ObjectMapper mapper() {
+        return new ObjectMapper();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>no violation: scope annotations that mean singleton</description>
+        <expected-problems>0</expected-problems>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Scope;
+import org.springframework.context.annotation.ScopedProxyMode;
+
+import static org.springframework.beans.factory.config.ConfigurableBeanFactory.SCOPE_PROTOTYPE;
+import static org.springframework.beans.factory.config.ConfigurableBeanFactory.SCOPE_SINGLETON;
+
+class Cfg {
+    static final String ONCE = "singleton";
+
+    @Bean
+    @Scope
+    ObjectMapper bare() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    @Scope("")
+    ObjectMapper empty() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    @Scope(proxyMode = ScopedProxyMode.NO)
+    ObjectMapper proxy() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    @Scope(scopeName = "singleton")
+    ObjectMapper named() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    @Scope(SCOPE_SINGLETON)
+    ObjectMapper imported() {
+        return new ObjectMapper();
+    }
+
+    @Bean
+    @Scope(ONCE)
+    ObjectMapper constant() {
+        return new ObjectMapper();
+    }
+}
+        ]]></code>
+    </test-code>
+
+    <test-code>
+        <description>violation: scope annotations that mean prototype</description>
+        <expected-problems>3</expected-problems>
+        <expected-linenumbers>14,20,26</expected-linenumbers>
+        <code><![CDATA[
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Scope;
+import org.springframework.context.annotation.ScopedProxyMode;
+
+import static org.springframework.beans.factory.config.ConfigurableBeanFactory.SCOPE_PROTOTYPE;
+import static org.springframework.beans.factory.config.ConfigurableBeanFactory.SCOPE_SINGLETON;
+
+class Cfg {
+    @Bean
+    @Scope(SCOPE_PROTOTYPE)
+    ObjectMapper imported() {
+        return new ObjectMapper(); // bad
+    }
+
+    @Bean
+    @Scope(value = "prototype", proxyMode = ScopedProxyMode.NO)
+    ObjectMapper proxy() {
+        return new ObjectMapper(); // bad
+    }
+
+    @Bean
+    @Scope(scopeName = "prototype")
+    ObjectMapper named() {
+        return new ObjectMapper(); // bad
+    }
+}
+        ]]></code>
+    </test-code>
 </test-data>
